@@ -191,7 +191,7 @@ class EmailSettingsAdmin(admin.ModelAdmin):
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ("email", "name", "gender", "is_staff", "is_active", "date_joined")
+    list_display = ("email", "name", "gender", "is_staff", "is_active", "created_at")
     search_fields = ("email", "name")
     list_filter = ("gender", "is_staff", "is_active")
-    date_hierarchy = "date_joined"
+    date_hierarchy = "created_at"
