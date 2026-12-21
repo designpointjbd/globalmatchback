@@ -6,6 +6,17 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
 from config.wsgi import application as django_app
 
+# One-time production setup helper. Set RUN_MIGRATIONS=1 in Vercel, deploy,
+# then hit any endpoint to create/upgrade tables and seed default packages.
+# Remove the variable afterwards; normal requests never run migrations.
+if os.environ.get("RUN_MIGRATIONS", "").strip().lower() in ("1", "true", "yes", "on"):
+    import django
+    from django.core.management import call_command
+
+    django.setup()
+    call_command("migrate", interactive=False)
+    call_command("seed_packages")
+
 
 def app(environ, start_response):
     # Vercel rewrites all routes to /api/index.py; the original request path
