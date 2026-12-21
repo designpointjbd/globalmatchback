@@ -86,10 +86,28 @@ def purchase_view(request):
         local_amount = float(body.get("localAmount"))
     except (TypeError, ValueError):
         local_amount = float(plan.usd)
+
+    # Preserve remaining quota from the old package when upgrading.
+    # If the user had 5 days left on a 30-day package, those pro-rated
+    # likes/messages are added to the new package's allowance, then expiry
+    # resets to 30 days from now so the user never loses purchased quota.
+    now = timezone.now()
+    remaining_likes = 0
+    remaining_messages = 0
+    if user.package_id:
+        old_expiry = user.pkg_expires_at or now
+        old_plan = user.package
+        if old_plan:
+            days_remaining = max(0, (old_expiry - now).days)
+            if days_remaining > 0:
+                # Pro-rata the old package's quota for the remaining days.
+                remaining_likes = int(old_plan.likes * days_remaining / 30)
+                remaining_messages = int(old_plan.messages * days_remaining / 30)
+
     user.package = plan
-    user.likes_left = plan.likes
-    user.messages_left = plan.messages
-    user.pkg_expires_at = timezone.now() + timedelta(days=30)
+    user.likes_left = plan.likes + remaining_likes
+    user.messages_left = plan.messages + remaining_messages
+    user.pkg_expires_at = now + timedelta(days=30)
     user.pkg_reminded_for = None
     user.save(update_fields=["package", "likes_left", "messages_left", "pkg_expires_at", "pkg_reminded_for"])
     Payment.objects.create(
