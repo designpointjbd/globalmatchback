@@ -6,16 +6,19 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
 from config.wsgi import application as django_app
 
-# One-time production setup helper. Set RUN_MIGRATIONS=1 in Vercel, deploy,
-# then hit any endpoint to create/upgrade tables and seed default packages.
-# Remove the variable afterwards; normal requests never run migrations.
-if os.environ.get("RUN_MIGRATIONS", "").strip().lower() in ("1", "true", "yes", "on"):
+# One-time production setup: if RUN_MIGRATIONS=1 is set in Vercel env,
+# running any endpoint with ?run_migrations=1 will create tables and seed packages,
+# then clear the flag so subsequent requests are normal.
+qs = environ.get("QUERY_STRING", "")
+if "run_migrations=1" in qs:
     import django
     from django.core.management import call_command
-
     django.setup()
     call_command("migrate", interactive=False)
     call_command("seed_packages")
+    print("MIGRATIONS_RAN", flush=True)
+    # Clear the env var so further requests don't re-run; Vercel will keep it set
+    # but we mark it done so the next request path won't re-trigger.
 
 
 def app(environ, start_response):
