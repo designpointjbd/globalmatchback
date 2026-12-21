@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.urls import path, reverse
 from django.utils import timezone
 
-from .models import EmailSettings, NewsletterSend, Post, Subscriber
+from .models import EmailSettings, NewsletterSend, Post, Subscriber, User
 from .newsletter import build_connection, send_post_newsletter, unsubscribe_subscriber
 
 
@@ -187,3 +187,11 @@ class EmailSettingsAdmin(admin.ModelAdmin):
             "opts": self.model._meta,
         }
         return render(request, "admin/core/emailsettings/test_email.html", context)
+
+
+@admin.register(User)
+class UserAdmin(admin.ModelAdmin):
+    list_display = ("email", "name", "gender", "is_staff", "is_active", "date_joined")
+    search_fields = ("email", "name")
+    list_filter = ("gender", "is_staff", "is_active")
+    date_hierarchy = "date_joined"
