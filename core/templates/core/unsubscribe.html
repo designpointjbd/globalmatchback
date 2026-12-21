@@ -1,0 +1,15 @@
+{% extends "core/base.html" %}
+{% block content %}
+{% if done %}
+  <h1>You are unsubscribed</h1>
+  <p>{{ subscriber.email }} will no longer receive GlobalMatch newsletter emails. You can re-subscribe any time from the footer of the app.</p>
+{% else %}
+  <h1>Unsubscribe from the newsletter?</h1>
+  <p>Confirm to stop receiving GlobalMatch newsletter emails at <strong>{{ subscriber.email }}</strong>.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn" type="submit">Yes, unsubscribe me</button>
+  </form>
+{% endif %}
+<p><a href="{% url 'post-list' %}">← Back to the blog</a></p>
+{% endblock %}

@@ -1,0 +1,357 @@
+import json
+import uuid
+
+from django.db.models import Q
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+
+from .auth import error, token_required
+from .models import Like, Message, Pass, Report, User
+from .utils import (
+    blocked_between,
+    can_see_likers,
+    clean_text,
+    esc_html,
+    expire_if_needed,
+    is_match,
+    liked_by,
+    me_dto,
+    ms,
+    notify_user,
+    profile_dto,
+)
+
+
+def parse_body(request):
+    if not request.body:
+        return {}
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def get_user_or_none(id_value):
+    try:
+        uid = uuid.UUID(str(id_value or ""))
+    except (ValueError, AttributeError, TypeError):
+        return None
+    return User.objects.filter(id=uid).first()
+
+
+def pair_qs(a, b):
+    return Message.objects.filter(Q(sender=a, recipient=b) | Q(sender=b, recipient=a))
+
+
+def profile_with_flags(other, me):
+    dto = profile_dto(other)
+    liked = liked_by(me.id, other.id)
+    dto["likedByMe"] = liked
+    dto["isMatch"] = bool(liked and liked_by(other.id, me.id))
+    prefs = other.prefs or {}
+    if prefs.get("hidePhotos") and not dto["isMatch"]:
+        dto["photos"] = []
+    return dto
+
+
+@csrf_exempt
+@token_required
+def discover_view(request):
+    if request.method != "GET":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    if me.is_staff or me.suspended:
+        return JsonResponse({"profiles": []})
+    if me.gender == "male" and not me.package_id:
+        return JsonResponse({"profiles": [], "locked": True})
+    opposite = "male" if me.gender == "female" else "female"
+    out = []
+    for other in User.objects.filter(gender=opposite, suspended=False).exclude(id=me.id):
+        if blocked_between(me, other):
+            continue
+        prefs = other.prefs or {}
+        if prefs.get("profileVisibility") == "Nobody (pause my profile)":
+            continue
+        dto = profile_with_flags(other, me)
+        if prefs.get("profileVisibility") == "Only people I like" and not dto["likedByMe"]:
+            continue
+        out.append(dto)
+    out.sort(key=lambda p: 0 if p["online"] else 1)
+    return JsonResponse({"profiles": out[:300]})
+
+
+@csrf_exempt
+@token_required
+def like_view(request):
+    if request.method != "POST":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    body = parse_body(request)
+    to = get_user_or_none(body.get("toId"))
+    if not to or to.id == me.id:
+        return error("Profile not found.")
+    if to.suspended or me.suspended:
+        return error("Unavailable.")
+    if me.is_staff:
+        return error("Admin accounts cannot like profiles.")
+    if blocked_between(me, to):
+        return error("You cannot like this person.")
+    existing = Like.objects.filter(from_user=me, to_user=to).first()
+    if existing:
+        return JsonResponse({
+            "ok": True,
+            "matched": is_match(me.id, to.id),
+            "likesLeft": me.likes_left or 0,
+            "messagesLeft": me.messages_left or 0,
+            "already": True,
+        })
+    if me.gender == "male":
+        expire_if_needed(me)
+        if not me.package_id:
+            return error("Choose a package first.")
+        if me.likes_left <= 0:
+            return error("No likes left in this package — upgrade to keep going.")
+        me.likes_left -= 1
+        me.save(update_fields=["likes_left"])
+    Like.objects.create(from_user=me, to_user=to)
+    Pass.objects.filter(from_user=me, to_user=to).delete()
+    matched = is_match(me.id, to.id)
+    my_prefs = me.prefs or {}
+    to_prefs = to.prefs or {}
+    if matched:
+        if my_prefs.get("notifMatches") is not False:
+            notify_user(me, "✨", "New match: <strong>" + esc_html(to.name) + "</strong> — say hello!", "matches")
+        if to_prefs.get("notifMatches") is not False:
+            notify_user(to, "✨", "New match: <strong>" + esc_html(me.name) + "</strong> — say hello!", "matches")
+    elif to_prefs.get("notifLikes") is not False:
+        notify_user(to, "♥", "<strong>" + esc_html(me.name) + "</strong> liked your profile", "liked" if can_see_likers(to) else "dashboard")
+    return JsonResponse({"ok": True, "matched": matched, "likesLeft": me.likes_left or 0, "messagesLeft": me.messages_left or 0})
+
+
+@csrf_exempt
+@token_required
+def pass_view(request):
+    if request.method != "POST":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    to = get_user_or_none(parse_body(request).get("toId"))
+    if not to:
+        return error("Profile not found.")
+    Pass.objects.get_or_create(from_user=me, to_user=to)
+    return JsonResponse({"ok": True})
+
+
+@csrf_exempt
+@token_required
+def likers_view(request):
+    if request.method != "GET":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    if not can_see_likers(me):
+        return error("See who liked you with Premium or Elite.")
+    out = []
+    for like in Like.objects.filter(to_user=me).select_related("from_user"):
+        other = like.from_user
+        if other.suspended or blocked_between(other, me):
+            continue
+        if is_match(other.id, me.id):
+            continue
+        dto = profile_dto(other)
+        dto["likedByMe"] = liked_by(me.id, other.id)
+        out.append(dto)
+    return JsonResponse({"profiles": out})
+
+
+def match_list(me):
+    out = []
+    for to_id in me.likes_sent.values_list("to_user_id", flat=True):
+        if not is_match(me.id, to_id):
+            continue
+        other = User.objects.filter(id=to_id).first()
+        if not other or other.suspended:
+            continue
+        msgs = pair_qs(me, other).order_by("created_at")
+        unread = msgs.filter(recipient=me, read_at__isnull=True).count()
+        last = msgs.last()
+        out.append({
+            "profile": profile_dto(other),
+            "lastText": last.body if last else "Say hello",
+            "lastAt": ms(last.created_at) if last else 0,
+            "unread": unread,
+            "_sort": last.created_at if last else None,
+        })
+    out.sort(key=lambda m: m["_sort"].timestamp() if m["_sort"] else 0, reverse=True)
+    for item in out:
+        item.pop("_sort", None)
+    return out
+
+
+@csrf_exempt
+@token_required
+def matches_view(request):
+    if request.method != "GET":
+        return error("Method not allowed.", status=405)
+    return JsonResponse({"matches": match_list(request.user_obj)})
+
+
+@csrf_exempt
+@token_required
+def thread_view(request, user_id):
+    if request.method != "GET":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    other = User.objects.filter(id=user_id).first()
+    if not other:
+        return error("Profile not found.")
+    if not is_match(me.id, other.id):
+        return error("You can only message your matches.")
+    if blocked_between(me, other):
+        return error("Unavailable.")
+    pair_qs(me, other).filter(sender=other, recipient=me, read_at__isnull=True).update(read_at=timezone.now())
+    messages = [
+        {"from": "me" if m.sender_id == me.id else "them", "text": m.body, "ts": ms(m.created_at)}
+        for m in pair_qs(me, other).order_by("created_at")
+    ]
+    return JsonResponse({"with": profile_dto(other), "messages": messages})
+
+
+@csrf_exempt
+@token_required
+def send_message_view(request):
+    if request.method != "POST":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    body = parse_body(request)
+    other = get_user_or_none(body.get("toId"))
+    if not other:
+        return error("Profile not found.")
+    text = str(body.get("text") or "").strip()[:500]
+    if not text:
+        return error("Write a message first.")
+    if me.suspended or other.suspended:
+        return error("Unavailable.")
+    if blocked_between(me, other):
+        return error("You cannot message this person.")
+    if not is_match(me.id, other.id):
+        return error("Messaging opens when you both like each other.")
+    expire_if_needed(me)
+    if me.gender == "male":
+        if not me.package_id:
+            return error("Choose a package first.")
+        if me.messages_left <= 0:
+            return error("No messages left in your package — upgrade to keep going.")
+        me.messages_left -= 1
+        me.save(update_fields=["messages_left"])
+    msgs = pair_qs(me, other).order_by("created_at")
+    count = msgs.count()
+    max_thread = getattr(settings, "MAX_THREAD", 1000) if False else 1000
+    if count >= max_thread:
+        excess_ids = list(msgs.values_list("id", flat=True)[: count - 900])
+        Message.objects.filter(id__in=excess_ids).delete()
+    msg = Message.objects.create(sender=me, recipient=other, body=text)
+    if (other.prefs or {}).get("notifMsgs") is not False:
+        notify_user(other, "💬", "<strong>" + esc_html(me.name) + "</strong> sent you a message", "matches")
+    return JsonResponse({
+        "ok": True,
+        "message": {"from": "me", "text": text, "ts": ms(msg.created_at)},
+        "likesLeft": me.likes_left or 0,
+        "messagesLeft": me.messages_left or 0,
+    })
+
+
+@csrf_exempt
+@token_required
+def block_view(request):
+    if request.method != "POST":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    to = get_user_or_none(parse_body(request).get("toId"))
+    if not to or to.id == me.id:
+        return error("Profile not found.")
+    blocks = list(me.blocks or [])
+    if str(to.id) not in blocks:
+        blocks.append(str(to.id))
+        me.blocks = blocks
+        me.save(update_fields=["blocks"])
+    Like.objects.filter(from_user=me, to_user=to).delete()
+    Like.objects.filter(from_user=to, to_user=me).delete()
+    return JsonResponse({"ok": True})
+
+
+@csrf_exempt
+@token_required
+def unblock_view(request, user_id):
+    if request.method != "DELETE":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    me.blocks = [b for b in (me.blocks or []) if b != str(user_id)]
+    me.save(update_fields=["blocks"])
+    return JsonResponse({"me": me_dto(me)})
+
+
+@csrf_exempt
+@token_required
+def report_view(request):
+    if request.method != "POST":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    body = parse_body(request)
+    to = get_user_or_none(body.get("toId"))
+    if not to:
+        return error("Profile not found.")
+    detail = clean_text(body.get("reason"), 300) or "No detail given"
+    Report.objects.create(reporter=me, reported=to, kind="Report", reason="Reported by a member", detail=detail, status="Open")
+    return JsonResponse({"ok": True})
+
+
+def notif_dto(n):
+    return {"id": str(n.id), "icon": n.icon, "html": n.html, "goto": n.goto, "unread": bool(n.unread), "ts": ms(n.created_at)}
+
+
+@csrf_exempt
+@token_required
+def notifications_view(request):
+    me = request.user_obj
+    if request.method == "GET":
+        return JsonResponse({"items": [notif_dto(n) for n in me.notifications.all()[:50]]})
+    if request.method == "DELETE":
+        me.notifications.all().delete()
+        return JsonResponse({"unread": 0})
+    return error("Method not allowed.", status=405)
+
+
+@csrf_exempt
+@token_required
+def notif_read_view(request):
+    if request.method != "POST":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    notif_id = parse_body(request).get("id")
+    try:
+        uid = uuid.UUID(str(notif_id or ""))
+    except (ValueError, TypeError):
+        uid = None
+    if uid:
+        me.notifications.filter(id=uid).update(unread=False)
+    return JsonResponse({"unread": me.notifications.filter(unread=True).count()})
+
+
+@csrf_exempt
+@token_required
+def notif_read_all_view(request):
+    if request.method != "POST":
+        return error("Method not allowed.", status=405)
+    request.user_obj.notifications.update(unread=False)
+    return JsonResponse({"unread": 0})
+
+
+@csrf_exempt
+@token_required
+def notif_delete_view(request, notif_id):
+    if request.method != "DELETE":
+        return error("Method not allowed.", status=405)
+    me = request.user_obj
+    me.notifications.filter(id=notif_id).delete()
+    return JsonResponse({"unread": me.notifications.filter(unread=True).count()})

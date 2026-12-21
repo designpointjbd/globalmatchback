@@ -1,0 +1,189 @@
+from django import forms
+from django.contrib import admin, messages
+from django.core.mail import EmailMessage
+from django.http import HttpResponseRedirect
+from django.shortcuts import render
+from django.urls import path, reverse
+from django.utils import timezone
+
+from .models import EmailSettings, NewsletterSend, Post, Subscriber
+from .newsletter import build_connection, send_post_newsletter, unsubscribe_subscriber
+
+
+@admin.register(Post)
+class PostAdmin(admin.ModelAdmin):
+    list_display = ("title", "status", "is_newsletter", "published_at", "updated_at")
+    list_filter = ("status", "is_newsletter", "published_at")
+    search_fields = ("title", "slug", "excerpt", "body")
+    prepopulated_fields = {"slug": ("title",)}
+    readonly_fields = ("published_at", "created_at", "updated_at")
+    fields = (
+        "title",
+        "slug",
+        "excerpt",
+        "body",
+        "meta_title",
+        "meta_description",
+        "status",
+        "is_newsletter",
+        "author",
+        "published_at",
+        "created_at",
+        "updated_at",
+    )
+    actions = ("publish_posts", "resend_newsletter")
+
+    @admin.action(description="Publish selected posts (sends newsletter if ticked)")
+    def publish_posts(self, request, queryset):
+        count = 0
+        for post in queryset:
+            post.status = "published"
+            post.save()
+            count += 1
+        self.message_user(request, "Published %s post(s)." % count, messages.SUCCESS)
+
+    @admin.action(description="Re-send newsletter for selected published posts")
+    def resend_newsletter(self, request, queryset):
+        sent = 0
+        for post in queryset:
+            if post.status != "published" or not post.is_newsletter:
+                continue
+            record = send_post_newsletter(post, request=request, force=True)
+            if record is not None:
+                sent += 1
+                if record.status == "skipped":
+                    self.message_user(request, "Skipped '%s': email is not configured yet." % post.title, messages.WARNING)
+                elif record.status == "failed":
+                    self.message_user(request, "'%s' failed: %s" % (post.title, record.error[:200]), messages.ERROR)
+        if sent:
+            self.message_user(request, "Newsletter send processed for %s post(s). See Newsletter sends." % sent, messages.SUCCESS)
+
+
+@admin.register(Subscriber)
+class SubscriberAdmin(admin.ModelAdmin):
+    list_display = ("email", "active_display", "source", "created_at", "unsubscribed_at")
+    list_filter = ("source", "unsubscribed_at")
+    search_fields = ("email",)
+    readonly_fields = ("token", "created_at")
+    actions = ("unsubscribe_selected", "resubscribe_selected")
+
+    @admin.display(description="Status", ordering="unsubscribed_at")
+    def active_display(self, obj):
+        return "Active" if obj.unsubscribed_at is None else "Unsubscribed"
+
+    @admin.action(description="Unsubscribe selected")
+    def unsubscribe_selected(self, request, queryset):
+        count = 0
+        for sub in queryset:
+            unsubscribe_subscriber(sub)
+            count += 1
+        self.message_user(request, "Unsubscribed %s subscriber(s)." % count, messages.SUCCESS)
+
+    @admin.action(description="Re-subscribe selected")
+    def resubscribe_selected(self, request, queryset):
+        count = queryset.update(unsubscribed_at=None)
+        self.message_user(request, "Re-subscribed %s subscriber(s)." % count, messages.SUCCESS)
+
+
+@admin.register(NewsletterSend)
+class NewsletterSendAdmin(admin.ModelAdmin):
+    list_display = ("post", "status", "recipient_count", "sent_count", "failed_count", "sent_at")
+    list_filter = ("status", "sent_at")
+    search_fields = ("post__title", "error")
+    readonly_fields = ("post", "status", "recipient_count", "sent_count", "failed_count", "error", "created_at", "sent_at")
+
+    def has_add_permission(self, request):
+        return False
+
+
+class EmailSettingsForm(forms.ModelForm):
+    password = forms.CharField(
+        required=False,
+        label="Password",
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Leave blank to keep the currently saved password.",
+    )
+
+    class Meta:
+        model = EmailSettings
+        fields = (
+            "backend",
+            "host",
+            "port",
+            "username",
+            "password",
+            "use_tls",
+            "use_ssl",
+            "from_email",
+            "from_name",
+            "reply_to",
+            "timeout",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["password"] = ""
+
+    def clean_password(self):
+        value = self.cleaned_data.get("password") or ""
+        if not value:
+            return self.instance.password or ""
+        return value
+
+
+@admin.register(EmailSettings)
+class EmailSettingsAdmin(admin.ModelAdmin):
+    form = EmailSettingsForm
+    list_display = ("backend", "host", "port", "from_email", "updated_at")
+    readonly_fields = ("created_at", "updated_at")
+
+    def has_add_permission(self, request):
+        return not EmailSettings.objects.exists()
+
+    def changelist_view(self, request, extra_context=None):
+        obj = EmailSettings.get_solo()
+        url = reverse("admin:core_emailsettings_change", args=[obj.pk])
+        return HttpResponseRedirect(url)
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        extra_context = extra_context or {}
+        extra_context["test_email_url"] = reverse("admin:core_emailsettings_test-email")
+        return super().changeform_view(request, object_id, form_url, extra_context=extra_context)
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom = [
+            path(
+                "test-email/",
+                self.admin_site.admin_view(self.test_email_view),
+                name="core_emailsettings_test-email",
+            )
+        ]
+        return custom + urls
+
+    def test_email_view(self, request):
+        es = EmailSettings.get_solo()
+        if request.method == "POST":
+            to_email = (request.POST.get("email") or "").strip()
+            if to_email:
+                try:
+                    conn = build_connection(es)
+                    msg = EmailMessage(
+                        subject="GlobalMatch email test",
+                        body="This is a test email from GlobalMatch. If you can read this, your email settings work.",
+                        from_email=es.from_email or None or "no-reply@globalmatch.local",
+                        to=[to_email],
+                        connection=conn,
+                    )
+                    msg.send(fail_silently=False)
+                    messages.success(request, "Test email sent to %s." % to_email)
+                except Exception as exc:
+                    messages.error(request, "Sending failed: %s" % exc)
+            return HttpResponseRedirect(reverse("admin:core_emailsettings_test-email"))
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Send test email",
+            "email_settings": es,
+            "opts": self.model._meta,
+        }
+        return render(request, "admin/core/emailsettings/test_email.html", context)

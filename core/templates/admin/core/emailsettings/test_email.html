@@ -1,0 +1,15 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Current backend: <strong>{{ email_settings.get_backend_display }}</strong>{% if email_settings.host %} · {{ email_settings.host }}:{{ email_settings.port }}{% endif %}</p>
+<form method="post">
+  {% csrf_token %}
+  <div class="form-row">
+    <label for="id_email">Test email address</label>
+    <input type="email" name="email" id="id_email" required style="width:320px">
+  </div>
+  <div class="submit-row">
+    <input type="submit" value="Send test email" class="default">
+    <a href="{% url 'admin:core_emailsettings_changelist' %}" class="closelink">Back to email settings</a>
+  </div>
+</form>
+{% endblock %}

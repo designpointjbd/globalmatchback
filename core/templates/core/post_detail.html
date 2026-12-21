@@ -1,0 +1,21 @@
+{% extends "core/base.html" %}
+{% block title %}{{ post.effective_meta_title }} | GlobalMatch{% endblock %}
+{% block meta_description %}{{ post.effective_meta_description }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ post.effective_meta_title }}{% endblock %}
+{% block og_description %}{{ post.effective_meta_description }}{% endblock %}
+{% block content %}
+<article>
+  <h1>{{ post.title }}</h1>
+  {% if post.published_at %}<p class="meta">{{ post.published_at|date:"F j, Y" }}</p>{% endif %}
+  <div>{{ post.body|linebreaks }}</div>
+</article>
+{% if related_posts %}
+<hr>
+<h2>More from the blog</h2>
+{% for rel in related_posts %}
+  <div class="card"><h2><a href="{{ rel.get_absolute_url }}">{{ rel.title }}</a></h2>{% if rel.excerpt %}<p>{{ rel.excerpt }}</p>{% endif %}</div>
+{% endfor %}
+{% endif %}
+<p><a href="{% url 'post-list' %}">← All posts</a></p>
+{% endblock %}
