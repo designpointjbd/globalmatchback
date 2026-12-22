@@ -96,6 +96,8 @@ def like_view(request):
         return error("Unavailable.")
     if me.is_staff:
         return error("Admin accounts cannot like profiles.")
+    if me.gender and to.gender and me.gender == to.gender:
+        return error("You can only like profiles of the opposite gender.")
     if blocked_between(me, to):
         return error("You cannot like this person.")
     existing = Like.objects.filter(from_user=me, to_user=to).first()
@@ -156,6 +158,9 @@ def likers_view(request):
         other = like.from_user
         if other.suspended or blocked_between(other, me):
             continue
+        # Only show opposite-gender profiles.
+        if me.gender and other.gender == me.gender:
+            continue
         if is_match(other.id, me.id):
             continue
         dto = profile_dto(other)
@@ -171,6 +176,9 @@ def match_list(me):
             continue
         other = User.objects.filter(id=to_id).first()
         if not other or other.suspended:
+            continue
+        # Only show opposite-gender matches.
+        if me.gender and other.gender == me.gender:
             continue
         msgs = pair_qs(me, other).order_by("created_at")
         unread = msgs.filter(recipient=me, read_at__isnull=True).count()
