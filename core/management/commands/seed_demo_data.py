@@ -8,22 +8,94 @@ from core.views_misc import ensure_packages_seeded
 
 DEMO_PASSWORD = "DemoPass123!"
 
-FEMALE_PROFILES = [
-    dict(email="demo.female1@globalmatch.test", name="Amina Khan", age=26, country="PK", city="Lahore", job="Graphic Designer", bio="Coffee, books, and long walks. Looking for someone kind and ambitious.", hashtags=["travel", "coffee", "art"], photos=["images/brand-women-1.webp"], verified=True, featured=True, online=True),
-    dict(email="demo.female2@globalmatch.test", name="Sofia Martins", age=29, country="BR", city="Sao Paulo", job="Product Manager", bio="Weekend hikes and honest conversations. Family means everything to me.", hashtags=["hiking", "family", "music"], photos=["images/brand-women-2.webp"], verified=True, featured=True, online=False),
-    dict(email="demo.female3@globalmatch.test", name="Emily Carter", age=24, country="US", city="Austin", job="Nurse", bio="Dog lover, brunch enthusiast, and always planning the next trip.", hashtags=["dogs", "travel", "food"], photos=["images/brand-women-3.webp"], verified=False, featured=True, online=True),
-    dict(email="demo.female4@globalmatch.test", name="Hannah Lee", age=31, country="CA", city="Toronto", job="Software Engineer", bio="Building things by day, trying new recipes by night.", hashtags=["tech", "cooking", "fitness"], photos=["images/brand-women-4.webp"], verified=True, featured=False, online=False),
-    dict(email="demo.female5@globalmatch.test", name="Zara Ahmed", age=27, country="AE", city="Dubai", job="Marketing Lead", bio="Sunsets, sea views, and meaningful connections.", hashtags=["travel", "photography", "beach"], photos=["images/face-2.webp"], verified=False, featured=False, online=True),
-    dict(email="demo.female6@globalmatch.test", name="Olivia Brown", age=28, country="GB", city="London", job="Teacher", bio="Museums, rainy days, and good tea. Looking for something real.", hashtags=["books", "museums", "tea"], photos=["images/face-6.webp"], verified=True, featured=False, online=False),
+FEMALE_NAMES = [
+    ("Amina Khan", "PK", "Lahore", "Graphic Designer"),
+    ("Sofia Martins", "BR", "Sao Paulo", "Product Manager"),
+    ("Emily Carter", "US", "Austin", "Nurse"),
+    ("Hannah Lee", "CA", "Toronto", "Software Engineer"),
+    ("Zara Ahmed", "AE", "Dubai", "Marketing Lead"),
+    ("Olivia Brown", "GB", "London", "Teacher"),
+    ("Mia Wilson", "US", "Seattle", "UX Researcher"),
+    ("Fatima Noor", "PK", "Karachi", "Architect"),
+    ("Isabella Rossi", "IT", "Rome", "Chef"),
+    ("Chloe Martin", "FR", "Paris", "Photographer"),
+    ("Sara Ali", "EG", "Cairo", "Dentist"),
+    ("Nora Schmidt", "DE", "Berlin", "Data Analyst"),
+    ("Layla Hassan", "SA", "Riyadh", "HR Manager"),
+    ("Yuki Tanaka", "JP", "Tokyo", "Illustrator"),
+    ("Grace Kim", "KR", "Seoul", "Fashion Buyer"),
+    ("Aisha Patel", "IN", "Mumbai", "Journalist"),
+    ("Lina Haddad", "LB", "Beirut", "Pharmacist"),
+    ("Emma Davis", "AU", "Sydney", "Physiotherapist"),
+    ("Mariam Said", "MA", "Casablanca", "Banker"),
+    ("Elena Popov", "RO", "Bucharest", "Lawyer"),
+    ("Huda Rahman", "BD", "Dhaka", "Teacher"),
+    ("Camila Silva", "BR", "Rio de Janeiro", "Interior Designer"),
+    ("Zoe Taylor", "NZ", "Auckland", "Veterinarian"),
+    ("Noor Alvi", "PK", "Islamabad", "Content Writer"),
+    ("Amelia Clark", "IE", "Dublin", "Accountant"),
 ]
 
-MALE_PROFILES = [
-    dict(email="demo.male1@globalmatch.test", name="Daniel Smith", age=32, country="GB", city="Manchester", job="Civil Engineer", bio="Football, travel, and building a life I'm proud of.", hashtags=["football", "travel", "fitness"], photos=["images/brand-men-1.webp"], verified=True, featured=True, online=True, package="gold"),
-    dict(email="demo.male2@globalmatch.test", name="Ali Raza", age=30, country="PK", city="Islamabad", job="Entrepreneur", bio="Ambitious, family-oriented, and always learning.", hashtags=["business", "family", "cricket"], photos=["images/brand-men-2.webp"], verified=True, featured=True, online=False, package="platinum"),
-    dict(email="demo.male3@globalmatch.test", name="Marcus Johnson", age=34, country="US", city="New York", job="Finance Analyst", bio="City life, gym mornings, and weekend getaways.", hashtags=["fitness", "travel", "food"], photos=["images/brand-men-3.webp"], verified=False, featured=True, online=True, package="gold"),
-    dict(email="demo.male4@globalmatch.test", name="Noah Wilson", age=28, country="AU", city="Sydney", job="UX Designer", bio="Beach walks, good coffee, and thoughtful design.", hashtags=["design", "coffee", "surfing"], photos=["images/brand-men-4.webp"], verified=True, featured=False, online=False, package="silver"),
-    dict(email="demo.male5@globalmatch.test", name="Ahmed Hassan", age=33, country="EG", city="Cairo", job="Doctor", bio="Helping people is my passion. Looking for a genuine partner.", hashtags=["health", "family", "travel"], photos=["images/face-1.webp"], verified=False, featured=False, online=True, package="bronze"),
-    dict(email="demo.male6@globalmatch.test", name="Lucas Meyer", age=29, country="DE", city="Berlin", job="Photographer", bio="Capturing moments and chasing sunsets.", hashtags=["photography", "travel", "music"], photos=["images/face-5.webp"], verified=True, featured=False, online=False, package="silver"),
+MALE_NAMES = [
+    ("Daniel Smith", "GB", "Manchester", "Civil Engineer"),
+    ("Ali Raza", "PK", "Islamabad", "Entrepreneur"),
+    ("Marcus Johnson", "US", "New York", "Finance Analyst"),
+    ("Noah Wilson", "AU", "Sydney", "UX Designer"),
+    ("Ahmed Hassan", "EG", "Cairo", "Doctor"),
+    ("Lucas Meyer", "DE", "Berlin", "Photographer"),
+    ("Omar Khalid", "AE", "Dubai", "Project Manager"),
+    ("James Brown", "US", "Chicago", "Software Developer"),
+    ("Hassan Ali", "PK", "Lahore", "Business Analyst"),
+    ("Mateo Garcia", "ES", "Madrid", "Architect"),
+    ("Ethan Lee", "CA", "Vancouver", "Product Designer"),
+    ("Yusuf Demir", "TR", "Istanbul", "Mechanical Engineer"),
+    ("Ryan Cooper", "GB", "Birmingham", "Teacher"),
+    ("Bilal Khan", "PK", "Karachi", "Marketing Manager"),
+    ("Leo Martin", "FR", "Lyon", "Chef"),
+    ("Adam Nowak", "PL", "Warsaw", "Data Scientist"),
+    ("Kenji Sato", "JP", "Osaka", "Game Developer"),
+    ("Samuel Green", "US", "Denver", "Pilot"),
+    ("Hugo Silva", "PT", "Lisbon", "Civil Engineer"),
+    ("Arjun Mehta", "IN", "Delhi", "Consultant"),
+    ("Tariq Aziz", "SA", "Jeddah", "Pharmacist"),
+    ("Jack Murphy", "IE", "Cork", "Electrician"),
+    ("Victor Ivanov", "BG", "Sofia", "Web Developer"),
+    ("Faisal Malik", "PK", "Rawalpindi", "Army Officer"),
+    ("Nathan Scott", "ZA", "Cape Town", "Accountant"),
+]
+
+FEMALE_PHOTOS = [
+    "images/brand-women-1.webp", "images/brand-women-2.webp", "images/brand-women-3.webp", "images/brand-women-4.webp",
+    "images/face-2.webp", "images/face-6.webp", "images/face-8.webp",
+]
+MALE_PHOTOS = [
+    "images/brand-men-1.webp", "images/brand-men-2.webp", "images/brand-men-3.webp", "images/brand-men-4.webp",
+    "images/face-1.webp", "images/face-5.webp", "images/face-7.webp",
+]
+FEMALE_BIOS = [
+    "Coffee, books, and long walks. Looking for someone kind and ambitious.",
+    "Weekend hikes and honest conversations. Family means everything to me.",
+    "Dog lover, brunch enthusiast, and always planning the next trip.",
+    "Building things by day, trying new recipes by night.",
+    "Sunsets, sea views, and meaningful connections.",
+    "Museums, rainy days, and good tea. Looking for something real.",
+    "I love travel, good food, and deep conversations.",
+    "Simple life, big dreams, and a warm heart.",
+]
+MALE_BIOS = [
+    "Football, travel, and building a life I'm proud of.",
+    "Ambitious, family-oriented, and always learning.",
+    "City life, gym mornings, and weekend getaways.",
+    "Beach walks, good coffee, and thoughtful design.",
+    "Helping people is my passion. Looking for a genuine partner.",
+    "Capturing moments and chasing sunsets.",
+    "Family first. I value honesty and respect.",
+    "Love exploring new places and meeting new people.",
+]
+TAGS = [
+    ["travel", "coffee", "music"], ["hiking", "family", "food"], ["fitness", "movies", "art"],
+    ["books", "tea", "nature"], ["photography", "beach", "cooking"], ["tech", "design", "sports"],
+    ["faith", "family", "travel"], ["music", "gym", "friends"],
 ]
 
 
@@ -32,10 +104,14 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--reset", action="store_true", help="Delete existing demo profiles before seeding.")
+        parser.add_argument("--count", type=int, default=50, help="Total demo profiles to create (split male/female).")
 
     def handle(self, *args, **options):
         ensure_packages_seeded()
         packages = {p.code: p for p in Package.objects.all()}
+        total = max(10, min(int(options["count"]), 200))
+        female_count = total // 2
+        male_count = total - female_count
 
         if options["reset"]:
             demo_users = User.objects.filter(email__endswith="@globalmatch.test")
@@ -50,30 +126,36 @@ class Command(BaseCommand):
         created = 0
         updated = 0
 
-        def upsert(profile, gender):
+        def upsert(i, gender, name, country, city, job):
             nonlocal created, updated
-            email = profile["email"]
+            email = f"demo.{gender}{i}@globalmatch.test"
+            photos = (FEMALE_PHOTOS if gender == "female" else MALE_PHOTOS)
+            bios = FEMALE_BIOS if gender == "female" else MALE_BIOS
+            featured = i <= 6  # first 6 of each gender are featured
+            verified = (i % 2 == 0)
+            online = (i % 3 == 0)
+            age = 22 + ((i * 3) % 16)  # 22-37
             defaults = dict(
-                name=profile["name"],
+                name=name,
                 gender=gender,
-                age=profile["age"],
-                country=profile["country"],
+                age=age,
+                country=country,
                 language="en",
-                city=profile.get("city", ""),
-                job=profile.get("job", ""),
-                bio=profile.get("bio", ""),
-                hashtags=profile.get("hashtags", []),
-                photos=profile.get("photos", []),
-                verified=profile.get("verified", False),
-                featured=profile.get("featured", False),
+                city=city,
+                job=job,
+                bio=bios[(i - 1) % len(bios)],
+                hashtags=TAGS[(i - 1) % len(TAGS)],
+                photos=[photos[(i - 1) % len(photos)]],
+                verified=verified,
+                featured=featured,
                 suspended=False,
                 is_staff=False,
                 is_active=True,
-                last_active_at=now if profile.get("online") else (now - timezone.timedelta(days=2)),
+                last_active_at=now if online else (now - timezone.timedelta(days=2 + (i % 5))),
             )
-            pkg_code = profile.get("package")
-            if gender == "male" and pkg_code:
-                pkg = packages.get(pkg_code)
+            pkg_codes = ["bronze", "silver", "gold", "platinum"]
+            if gender == "male":
+                pkg = packages.get(pkg_codes[(i - 1) % len(pkg_codes)])
                 defaults["package"] = pkg
                 defaults["pkg_expires_at"] = now + timezone.timedelta(days=30)
                 defaults["likes_left"] = pkg.likes if pkg else 0
@@ -81,8 +163,8 @@ class Command(BaseCommand):
             else:
                 defaults["package"] = None
                 defaults["pkg_expires_at"] = None
-                defaults["likes_left"] = 9999 if gender == "female" else 0
-                defaults["messages_left"] = 9999 if gender == "female" else 0
+                defaults["likes_left"] = 9999
+                defaults["messages_left"] = 9999
 
             user, was_created = User.objects.get_or_create(
                 email=email,
@@ -99,18 +181,31 @@ class Command(BaseCommand):
                 updated += 1
             return user
 
-        females = [upsert(p, "female") for p in FEMALE_PROFILES]
-        males = [upsert(p, "male") for p in MALE_PROFILES]
+        females = []
+        for i in range(1, female_count + 1):
+            name, country, city, job = FEMALE_NAMES[(i - 1) % len(FEMALE_NAMES)]
+            # make names unique after first cycle
+            if i > len(FEMALE_NAMES):
+                name = f"{name.split()[0]} {name.split()[-1]} {i}"
+            females.append(upsert(i, "female", name, country, city, job))
 
-        # Demo likes/match for testing.
-        likes_pairs = [
-            (males[0], females[0]),
-            (females[0], males[0]),  # mutual match
-            (males[1], females[0]),
-            (males[2], females[1]),
-            (females[2], males[0]),
-            (males[0], females[2]),
-        ]
+        males = []
+        for i in range(1, male_count + 1):
+            name, country, city, job = MALE_NAMES[(i - 1) % len(MALE_NAMES)]
+            if i > len(MALE_NAMES):
+                name = f"{name.split()[0]} {name.split()[-1]} {i}"
+            males.append(upsert(i, "male", name, country, city, job))
+
+        # Demo likes/matches for testing.
+        likes_pairs = []
+        for idx in range(min(8, len(males), len(females))):
+            likes_pairs.append((males[idx], females[idx]))
+            if idx < 4:
+                likes_pairs.append((females[idx], males[idx]))  # mutual matches
+        # a few extra likes received
+        for idx in range(4, min(10, len(males), len(females))):
+            likes_pairs.append((males[idx], females[0]))
+
         likes_created = 0
         for sender, recipient in likes_pairs:
             if sender.gender == recipient.gender:
@@ -120,13 +215,17 @@ class Command(BaseCommand):
                 likes_created += 1
 
         msg_created = 0
-        if not Message.objects.filter(sender=males[0], recipient=females[0], body="Hi Amina! Nice to meet you here.").exists():
-            Message.objects.create(sender=males[0], recipient=females[0], body="Hi Amina! Nice to meet you here.")
+        if males and females and not Message.objects.filter(sender=males[0], recipient=females[0]).exists():
+            Message.objects.create(sender=males[0], recipient=females[0], body="Hi! Nice to meet you here.")
+            msg_created += 1
+        if len(males) > 1 and len(females) > 1 and not Message.objects.filter(sender=females[1], recipient=males[1]).exists():
+            Message.objects.create(sender=females[1], recipient=males[1], body="Hello! Thanks for the like.")
             msg_created += 1
 
         self.stdout.write(self.style.SUCCESS(
             f"Demo data ready. Users created: {created}, updated: {updated}, likes created: {likes_created}, messages created: {msg_created}."
         ))
-        self.stdout.write(f"Female demo profiles: {len(females)} ({sum(1 for p in FEMALE_PROFILES if p['featured'])} featured)")
-        self.stdout.write(f"Male demo profiles: {len(males)} ({sum(1 for p in MALE_PROFILES if p['featured'])} featured)")
+        self.stdout.write(f"Female demo profiles: {len(females)} (featured: {sum(1 for u in females if u.featured)})")
+        self.stdout.write(f"Male demo profiles: {len(males)} (featured: {sum(1 for u in males if u.featured)})")
         self.stdout.write(f"Demo password (for demo accounts only): {DEMO_PASSWORD}")
+        self.stdout.write("Delete demo accounts later in Django admin by filtering email ends with @globalmatch.test")
