@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.urls import path, reverse
 from django.utils import timezone
 
-from .models import EmailSettings, NewsletterSend, Post, Subscriber, User
+from .models import EmailSettings, NewsletterSend, Post, Subscriber, User, Package, Payment, Like, Message, Report
 from .newsletter import build_connection, send_post_newsletter, unsubscribe_subscriber
 
 
@@ -195,3 +195,38 @@ class UserAdmin(admin.ModelAdmin):
     search_fields = ("email", "name")
     list_filter = ("gender", "is_staff", "is_active")
     date_hierarchy = "created_at"
+
+
+@admin.register(Package)
+class PackageAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "usd", "likes", "messages", "sort")
+    search_fields = ("code", "name")
+    list_filter = ("sort",)
+
+
+@admin.register(Payment)
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = ("user", "pkg", "status", "created_at")
+    list_filter = ("status", "pkg")
+    search_fields = ("user__email", "pkg")
+
+
+@admin.register(Like)
+class LikeAdmin(admin.ModelAdmin):
+    list_display = ("from_user", "to_user", "created_at")
+    list_filter = ("created_at",)
+    search_fields = ("from_user__email", "to_user__email")
+
+
+@admin.register(Message)
+class MessageAdmin(admin.ModelAdmin):
+    list_display = ("sender", "recipient", "created_at", "read_at")
+    list_filter = ("read_at", "created_at")
+    search_fields = ("sender__email", "recipient__email", "body")
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = ("kind", "status", "created_at", "reported")
+    list_filter = ("status", "kind")
+    search_fields = ("kind", "reason")
