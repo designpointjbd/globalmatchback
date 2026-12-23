@@ -118,6 +118,14 @@ class EmailSettingsForm(forms.ModelForm):
             "from_name",
             "reply_to",
             "timeout",
+            "site_name",
+            "logo_dark",
+            "logo_light",
+            "favicon",
+            "contact_phone",
+            "contact_email",
+            "site_url",
+            "admin_email",
         )
 
     def __init__(self, *args, **kwargs):
