@@ -207,6 +207,8 @@ def match_list(me):
         other = User.objects.filter(id=to_id).first()
         if not other or other.suspended:
             continue
+        if blocked_between(me, other):
+            continue
         if me.gender and other.gender == me.gender:
             continue
         if other.id in seen:
@@ -260,6 +262,8 @@ def match_list(me):
         other = User.objects.filter(id=to_id).first()
         if not other or other.suspended:
             continue
+        if blocked_between(me, other):
+            continue
         if me.gender and other.gender == me.gender:
             continue
         if other.id in seen:
@@ -285,10 +289,12 @@ def match_list(me):
                 "_sub": None,
             })
 
-    # 4. Ignored/Blocked profiles
-    # Profiles that the user has blocked or marked as ignored
+    # 4. Blocked profiles (passed profiles are not blocked profiles)
     blocked_ids = me.blocks or []
+    passed_ids = set(str(x) for x in me.passes_sent.values_list("to_user_id", flat=True))
     for bid in blocked_ids:
+        if str(bid) in passed_ids:
+            continue
         other = User.objects.filter(id=bid).first()
         if not other or other.suspended:
             continue
@@ -300,7 +306,7 @@ def match_list(me):
         out_ignored.append({
             "type": "ignored",
             "profile": profile_dto(other),
-            "lastText": "Blocked/Ignored",
+            "lastText": "Blocked",
             "lastAt": None,
             "unread": 0,
             "isMatch": False,
