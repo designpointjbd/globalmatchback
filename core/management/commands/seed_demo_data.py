@@ -6,7 +6,7 @@ from core.models import User, Package, Like, Message
 from core.views_misc import ensure_packages_seeded
 
 
-DEMO_PASSWORD = "DemoPass123!"
+DEMO_PASSWORD = "malik1"
 
 FEMALE_NAMES = [
     ("Amina Khan", "PK", "Lahore", "Graphic Designer"),
