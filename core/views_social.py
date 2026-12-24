@@ -128,7 +128,7 @@ def like_view(request):
         if to_prefs.get("notifMatches") is not False:
             notify_user(to, "✨", "New match: <strong>" + esc_html(me.name) + "</strong> — say hello!", "matches")
     elif to_prefs.get("notifLikes") is not False:
-        notify_user(to, "♥", "<strong>" + esc_html(me.name) + "</strong> liked your profile", "liked" if can_see_likers(to) else "dashboard")
+        notify_user(to, "♥", "<strong>" + esc_html(me.name) + "</strong> liked your profile", "liked" if can_see_likers(to) else "matches")
     return JsonResponse({"ok": True, "matched": matched, "likesLeft": me.likes_left or 0, "messagesLeft": me.messages_left or 0})
 
 
@@ -169,8 +169,18 @@ def likers_view(request):
     return JsonResponse({"profiles": out})
 
 
+def can_message(me, other):
+    """Matches can chat, and so can anyone who already liked me."""
+    if not me or not other or me.suspended or other.suspended or blocked_between(me, other):
+        return False
+    if me.gender and other.gender and me.gender == other.gender:
+        return False
+    return is_match(me.id, other.id) or liked_by(other.id, me.id)
+
+
 def match_list(me):
     out = []
+    seen = set()
     for to_id in me.likes_sent.values_list("to_user_id", flat=True):
         if not is_match(me.id, to_id):
             continue
@@ -180,6 +190,7 @@ def match_list(me):
         # Only show opposite-gender matches.
         if me.gender and other.gender == me.gender:
             continue
+        seen.add(other.id)
         msgs = pair_qs(me, other).order_by("created_at")
         unread = msgs.filter(recipient=me, read_at__isnull=True).count()
         last = msgs.last()
@@ -188,11 +199,39 @@ def match_list(me):
             "lastText": last.body if last else "Say hello",
             "lastAt": ms(last.created_at) if last else 0,
             "unread": unread,
+            "isMatch": True,
+            "likedYou": True,
             "_sort": last.created_at if last else None,
+            "_sub": None,
         })
-    out.sort(key=lambda m: m["_sort"].timestamp() if m["_sort"] else 0, reverse=True)
+    # People who liked me can be messaged directly, even before I like them back.
+    for like in Like.objects.filter(to_user=me).select_related("from_user").order_by("-created_at"):
+        other = like.from_user
+        if other.id in seen or other.suspended or blocked_between(other, me):
+            continue
+        if me.gender and other.gender == me.gender:
+            continue
+        seen.add(other.id)
+        msgs = pair_qs(me, other).order_by("created_at")
+        unread = msgs.filter(recipient=me, read_at__isnull=True).count()
+        last = msgs.last()
+        out.append({
+            "profile": profile_dto(other),
+            "lastText": last.body if last else "They liked your profile — say hello",
+            "lastAt": ms(last.created_at) if last else ms(like.created_at),
+            "unread": unread,
+            "isMatch": False,
+            "likedYou": True,
+            "_sort": last.created_at if last else None,
+            "_sub": like.created_at,
+        })
+    def _sort_key(m):
+        dt = m["_sort"] or m["_sub"]
+        return dt.timestamp() if dt else 0
+    out.sort(key=_sort_key, reverse=True)
     for item in out:
         item.pop("_sort", None)
+        item.pop("_sub", None)
     return out
 
 
@@ -213,10 +252,8 @@ def thread_view(request, user_id):
     other = User.objects.filter(id=user_id).first()
     if not other:
         return error("Profile not found.")
-    if not is_match(me.id, other.id):
-        return error("You can only message your matches.")
-    if blocked_between(me, other):
-        return error("Unavailable.")
+    if not can_message(me, other):
+        return error("You can message your matches or people who liked you.")
     pair_qs(me, other).filter(sender=other, recipient=me, read_at__isnull=True).update(read_at=timezone.now())
     messages = [
         {"from": "me" if m.sender_id == me.id else "them", "text": m.body, "ts": ms(m.created_at)}
@@ -242,8 +279,8 @@ def send_message_view(request):
         return error("Unavailable.")
     if blocked_between(me, other):
         return error("You cannot message this person.")
-    if not is_match(me.id, other.id):
-        return error("Messaging opens when you both like each other.")
+    if not can_message(me, other):
+        return error("Messaging opens when you match or when someone likes you.")
     expire_if_needed(me)
     if me.gender == "male":
         if not me.package_id:
