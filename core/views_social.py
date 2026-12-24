@@ -178,61 +178,167 @@ def can_message(me, other):
     return is_match(me.id, other.id) or liked_by(other.id, me.id)
 
 
+def _profile_sort_key(m):
+    """Sort key: online first, then by last activity recency."""
+    p = m["profile"]
+    online = p.get("online", False)
+    last_at = m.get("_last_at")
+    if online and not (m.get("_sort") and m["_sort"] > 0):
+        return -1  # online profiles first
+    if not online and (m.get("_sort") and m["_sort"] > 0):
+        return 1
+    if m.get("_sort") and m["_sort"] > 0:
+        return m["_sort"].timestamp() if hasattr(m["_sort"], 'timestamp') else 0
+    return 0
+
+
 def match_list(me):
-    out = []
+    out_matches = []      # mutual likes (isMatch)
+    out_likes = []        # received likes, not sent back
+    out_sent_likes = []   # sent likes, not received back
+    out_ignored = []      # blocked/ignored profiles
+
     seen = set()
+
+    # 1. Mutual matches (both liked each other)
     for to_id in me.likes_sent.values_list("to_user_id", flat=True):
         if not is_match(me.id, to_id):
             continue
         other = User.objects.filter(id=to_id).first()
         if not other or other.suspended:
             continue
-        # Only show opposite-gender matches.
         if me.gender and other.gender == me.gender:
+            continue
+        if other.id in seen:
             continue
         seen.add(other.id)
         msgs = pair_qs(me, other).order_by("created_at")
         unread = msgs.filter(recipient=me, read_at__isnull=True).count()
         last = msgs.last()
-        out.append({
+        out_matches.append({
+            "type": "match",
             "profile": profile_dto(other),
             "lastText": last.body if last else "Say hello",
-            "lastAt": ms(last.created_at) if last else 0,
+            "lastAt": ms(last.created_at) if last else None,
             "unread": unread,
             "isMatch": True,
             "likedYou": True,
             "_sort": last.created_at if last else None,
             "_sub": None,
         })
-    # People who liked me can be messaged directly, even before I like them back.
+
+    # 2. Received likes: users who liked me but I haven't liked back
     for like in Like.objects.filter(to_user=me).select_related("from_user").order_by("-created_at"):
         other = like.from_user
         if other.id in seen or other.suspended or blocked_between(other, me):
             continue
         if me.gender and other.gender == me.gender:
             continue
+        if other.id in seen:
+            continue
         seen.add(other.id)
+        # Check if this is a mutual match
+        is_mutual = is_match(me.id, other.id)
         msgs = pair_qs(me, other).order_by("created_at")
         unread = msgs.filter(recipient=me, read_at__isnull=True).count()
         last = msgs.last()
-        out.append({
+        # This is a "received like" - user liked me but I haven't liked them back
+        out_likes.append({
+            "type": "like_received",
             "profile": profile_dto(other),
             "lastText": last.body if last else "They liked your profile — say hello",
             "lastAt": ms(last.created_at) if last else ms(like.created_at),
             "unread": unread,
-            "isMatch": False,
+            "isMatch": is_mutual,
             "likedYou": True,
-            "_sort": last.created_at if last else None,
+            "_sort": last.created_at if last else ms(like.created_at),
             "_sub": like.created_at,
         })
-    def _sort_key(m):
-        dt = m["_sort"] or m["_sub"]
-        return dt.timestamp() if dt else 0
-    out.sort(key=_sort_key, reverse=True)
-    for item in out:
+
+    # 3. Sent likes: users I liked but who haven't liked me back
+    for to_id in me.likes_sent.values_list("to_user_id", flat=True):
+        other = User.objects.filter(id=to_id).first()
+        if not other or other.suspended:
+            continue
+        if me.gender and other.gender == me.gender:
+            continue
+        if other.id in seen:
+            continue
+        seen.add(other.id)
+        # Check if they liked me back
+        is_mutual = is_match(me.id, other.id)
+        liked_by_them = liked_by(other.id, me.id)
+        if not liked_by_them:
+            # This is a sent like not received back
+            msgs = pair_qs(me, other).order_by("created_at")
+            unread = msgs.filter(recipient=me, read_at__isnull=True).count()
+            last = msgs.last()
+            out_sent_likes.append({
+                "type": "like_sent",
+                "profile": profile_dto(other),
+                "lastText": last.body if last else "Say hello",
+                "lastAt": ms(last.created_at) if last else None,
+                "unread": unread,
+                "isMatch": is_mutual,
+                "likedYou": False,
+                "_sort": last.created_at if last else None,
+                "_sub": None,
+            })
+
+    # 4. Ignored/Blocked profiles
+    # Profiles that the user has blocked or marked as ignored
+    blocked_ids = me.blocks or []
+    for bid in blocked_ids:
+        other = User.objects.filter(id=bid).first()
+        if not other or other.suspended:
+            continue
+        if me.gender and other.gender == me.gender:
+            continue
+        if other.id in seen:
+            continue
+        seen.add(other.id)
+        out_ignored.append({
+            "type": "ignored",
+            "profile": profile_dto(other),
+            "lastText": "Blocked/Ignored",
+            "lastAt": None,
+            "unread": 0,
+            "isMatch": False,
+            "likedYou": False,
+            "_sort": None,
+            "_sub": None,
+        })
+
+    # Sort each section: online first, then by last activity
+    def sort_section(lst):
+        def _key(m):
+            online = m["profile"].get("online", False)
+            sort_val = m.get("_sort")
+            if online and not sort_val:
+                return -1
+            if not online and sort_val:
+                return 1
+            if sort_val:
+                return sort_val.timestamp() if hasattr(sort_val, 'timestamp') else 0
+            return 0
+        lst.sort(key=_key, reverse=True)
+
+    sort_section(out_matches)
+    sort_section(out_likes)
+    sort_section(out_sent_likes)
+    sort_section(out_ignored)
+
+    # Remove internal fields before returning
+    for item in out_matches + out_likes + out_sent_likes + out_ignored:
         item.pop("_sort", None)
         item.pop("_sub", None)
-    return out
+
+    return {
+        "matches": out_matches,
+        "likes": out_likes,
+        "sent_likes": out_sent_likes,
+        "ignored": out_ignored,
+    }
 
 
 @csrf_exempt
@@ -240,7 +346,7 @@ def match_list(me):
 def matches_view(request):
     if request.method != "GET":
         return error("Method not allowed.", status=405)
-    return JsonResponse({"matches": match_list(request.user_obj)})
+    return JsonResponse(match_list(request.user_obj))
 
 
 @csrf_exempt
