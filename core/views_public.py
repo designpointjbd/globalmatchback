@@ -11,7 +11,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
 
 from .auth import error
-from .models import Post, Subscriber
+from .models import LandingPage, Post, Subscriber
 from .newsletter import absolute_url, subscribe_email, unsubscribe_subscriber
 from .utils import client_ip, rate_ok
 
@@ -88,6 +88,21 @@ def robots_view(request):
     sitemap_url = absolute_url(request, reverse("sitemap"))
     body = "User-agent: *\nAllow: /blog/\nDisallow: /admin/\nDisallow: /api/\nSitemap: %s\n" % sitemap_url
     return HttpResponse(body, content_type="text/plain")
+
+
+@require_GET
+def landings_view(request):
+    """Public SEO landing pages for the frontend Worker (/lp/<slug>).
+
+    Returns ALL published landing pages as one JSON array in the exact
+    schema the Worker renders. Drafts are never included. Managed in
+    Django admin (Landing pages); the Worker caches this for ~30s, and
+    this response asks caches to keep it for 60s.
+    """
+    pages = LandingPage.objects.filter(status="published")
+    response = JsonResponse([p.to_dto() for p in pages], safe=False)
+    response["Cache-Control"] = "public, max-age=60"
+    return response
 
 
 @csrf_exempt

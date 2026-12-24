@@ -2,6 +2,7 @@ import uuid
 
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -192,6 +193,8 @@ class Payment(models.Model):
     bucket = models.CharField(max_length=8, default="USD")
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="Paid")
     demo = models.BooleanField(default=True)
+    provider = models.CharField(max_length=32, blank=True, default="")
+    provider_ref = models.CharField(max_length=64, blank=True, default="", db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="payments")
 
@@ -378,4 +381,99 @@ class NewsletterSend(models.Model):
 
     def __str__(self):
         return f"{self.post_id} ({self.status})"
+
+
+class LandingPage(models.Model):
+    """SEO landing page, edited in Django admin.
+
+    The frontend Worker renders /lp/<slug> from these rows via the public
+    GET /api/landings/ endpoint (see views_public.landings_view). JSON
+    shapes: keywords/intro are lists of strings, features is a list of
+    {"title": ..., "text": ...} dicts, faqs a list of {"q": ..., "a": ...}.
+    """
+
+    STATUS_CHOICES = [("draft", "Draft"), ("published", "Published")]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=120, blank=True, default="", help_text="Short admin-only label, e.g. 'Dating in Italy'. Not shown on the page.")
+    slug = models.SlugField(max_length=120, unique=True, blank=True, help_text="URL name: lowercase letters, numbers and hyphens only, e.g. dating-in-italy. Leave blank to auto-generate from the page name/heading.")
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="draft", help_text="Only Published pages are live at /lp/<slug>.")
+    meta_title = models.CharField(max_length=200, help_text="Browser tab title + Google result title. Aim 50-60 characters.")
+    meta_description = models.CharField(max_length=320, help_text="Google result snippet. Aim 140-160 characters.")
+    keywords = models.JSONField(default=list, blank=True, help_text='JSON list of strings, e.g. ["dating in italy", "meet italian singles"].')
+    featured_image = models.CharField(max_length=255, blank=True, default="", help_text="Image path on the site like /images/hero-1.webp, or a full https:// URL. Blank uses /images/hero-1.webp.")
+    featured_image_alt = models.CharField(max_length=255, blank=True, default="", help_text="Describe the featured image (accessibility + SEO).")
+    h1 = models.CharField(max_length=200, help_text="Main heading shown at the top of the page.")
+    intro = models.JSONField(default=list, blank=True, help_text='JSON list of paragraph strings, e.g. ["First paragraph...", "Second paragraph..."].')
+    features = models.JSONField(default=list, blank=True, help_text='JSON list of sections, e.g. [{"title": "Heading", "text": "Paragraph"}].')
+    faqs = models.JSONField(default=list, blank=True, help_text='JSON list of questions, e.g. [{"q": "Question?", "a": "Answer."}]. Also used as FAQ structured data.')
+    noindex = models.BooleanField(default=False, help_text="Hide from search engines and the sitemap, but keep the page reachable by link.")
+    sort = models.PositiveIntegerField(default=0, help_text="Ordering in the sitemap/API (lower first).")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort", "slug"]
+
+    def __str__(self):
+        return self.name or self.h1 or self.slug or "Landing page"
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.name or self.h1)[:110] or "page"
+            slug = base
+            n = 2
+            while LandingPage.objects.exclude(pk=self.pk).filter(slug=slug).exists():
+                slug = "%s-%s" % (base, n)
+                n += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        keywords = self.keywords or []
+        if not isinstance(keywords, list) or any(not isinstance(k, str) for k in keywords):
+            errors["keywords"] = "Must be a JSON list of strings."
+        intro = self.intro or []
+        if not isinstance(intro, list) or any(not isinstance(p, str) for p in intro):
+            errors["intro"] = "Must be a JSON list of paragraph strings."
+        features = self.features or []
+        if not isinstance(features, list) or any(
+            not isinstance(f, dict) or "title" not in f or "text" not in f for f in features
+        ):
+            errors["features"] = 'Must be a JSON list like [{"title": "...", "text": "..."}].'
+        faqs = self.faqs or []
+        if not isinstance(faqs, list) or any(
+            not isinstance(f, dict) or "q" not in f or "a" not in f for f in faqs
+        ):
+            errors["faqs"] = 'Must be a JSON list like [{"q": "Question?", "a": "Answer."}].'
+        if errors:
+            raise ValidationError(errors)
+
+    def to_dto(self):
+        """Serialize to the exact schema the frontend Worker renders."""
+        return {
+            "slug": self.slug,
+            "draft": False,
+            "metaTitle": self.meta_title,
+            "metaDescription": self.meta_description,
+            "keywords": [str(k) for k in (self.keywords or [])],
+            "featuredImage": self.featured_image,
+            "featuredImageAlt": self.featured_image_alt,
+            "h1": self.h1,
+            "intro": [str(p) for p in (self.intro or [])],
+            "features": [
+                {"title": str(f.get("title") or ""), "text": str(f.get("text") or "")}
+                for f in (self.features or [])
+                if isinstance(f, dict)
+            ],
+            "faqs": [
+                {"q": str(f.get("q") or ""), "a": str(f.get("a") or "")}
+                for f in (self.faqs or [])
+                if isinstance(f, dict)
+            ],
+            "noindex": bool(self.noindex),
+            "updated": self.updated_at.date().isoformat() if self.updated_at else "",
+        }
 

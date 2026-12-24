@@ -1,5 +1,12 @@
 from datetime import timedelta
 
+import hashlib
+import hmac
+import json
+import os
+import urllib.error
+import urllib.request
+
 from django.conf import settings
 from django.http import JsonResponse
 from django.utils import timezone
@@ -38,6 +45,37 @@ def ensure_packages_seeded():
             code=code,
             defaults={"name": name, "usd": usd, "likes": likes, "messages": messages, "sort": sort},
         )
+
+
+def _now_api_base():
+    return (os.environ.get("NOW_API_BASE") or "https://api.nowpayments.io/v1").rstrip("/")
+
+
+def _frontend_base():
+    return (os.environ.get("FRONTEND_BASE_URL") or "https://seekbride.com").rstrip("/")
+
+
+def _activate_package(user, plan):
+    """Grant/refresh a purchased package (called after confirmed payment)."""
+    now = timezone.now()
+    remaining_likes = 0
+    remaining_messages = 0
+    if user.package_id:
+        old_expiry = user.pkg_expires_at or now
+        old_plan = user.package
+        if old_plan:
+            days_remaining = max(0, (old_expiry - now).days)
+            if days_remaining > 0:
+                remaining_likes = int(old_plan.likes * days_remaining / 30)
+                remaining_messages = int(old_plan.messages * days_remaining / 30)
+    user.package = plan
+    user.likes_left = plan.likes + remaining_likes
+    user.messages_left = plan.messages + remaining_messages
+    user.pkg_expires_at = now + timedelta(days=30)
+    user.pkg_reminded_for = None
+    user.save(update_fields=["package", "likes_left", "messages_left", "pkg_expires_at", "pkg_reminded_for"])
+    if (user.prefs or {}).get("notifPkg") is not False:
+        notify_user(user, "📦", "Your <strong>" + esc_html(pkg_name(plan.code)) + "</strong> package is active for 30 days.", "dashboard")
 
 
 @csrf_exempt
@@ -87,41 +125,125 @@ def purchase_view(request):
     except (TypeError, ValueError):
         local_amount = float(plan.usd)
 
-    # Preserve remaining quota from the old package when upgrading.
-    # If the user had 5 days left on a 30-day package, those pro-rated
-    # likes/messages are added to the new package's allowance, then expiry
-    # resets to 30 days from now so the user never loses purchased quota.
-    now = timezone.now()
-    remaining_likes = 0
-    remaining_messages = 0
-    if user.package_id:
-        old_expiry = user.pkg_expires_at or now
-        old_plan = user.package
-        if old_plan:
-            days_remaining = max(0, (old_expiry - now).days)
-            if days_remaining > 0:
-                # Pro-rata the old package's quota for the remaining days.
-                remaining_likes = int(old_plan.likes * days_remaining / 30)
-                remaining_messages = int(old_plan.messages * days_remaining / 30)
-
-    user.package = plan
-    user.likes_left = plan.likes + remaining_likes
-    user.messages_left = plan.messages + remaining_messages
-    user.pkg_expires_at = now + timedelta(days=30)
-    user.pkg_reminded_for = None
-    user.save(update_fields=["package", "likes_left", "messages_left", "pkg_expires_at", "pkg_reminded_for"])
-    Payment.objects.create(
+    # Real checkout via NOWPayments: create a Pending payment + invoice,
+    # redirect the buyer to pay, and let the IPN callback (below) activate
+    # the package only after the payment actually finishes. Keys come from
+    # the environment (NOW_API_KEY / NOW_IPN_KEY) - never hardcode them.
+    api_key = os.environ.get("NOW_API_KEY") or ""
+    if not api_key:
+        return error("Payments are not available yet. Please try again later.", status=503)
+    payment = Payment.objects.create(
         user=user,
         pkg=pkg_id,
         usd=plan.usd,
         local=local_amount,
         bucket=str(body.get("bucket") or "USD")[:4] or "USD",
-        status="Paid",
-        demo=True,
+        status="Pending",
+        demo=False,
+        provider="nowpayments",
     )
-    if (user.prefs or {}).get("notifPkg") is not False:
-        notify_user(user, "📦", "Your <strong>" + esc_html(pkg_name(pkg_id)) + "</strong> package is active for 30 days.", "dashboard")
-    return JsonResponse({"me": me_dto(user)})
+    payload = {
+        "price_amount": float(plan.usd),
+        "price_currency": "usd",
+        "order_id": str(payment.id),
+        "order_description": "GlobalMatch %s package" % plan.name,
+        "ipn_callback_url": request.build_absolute_uri("/api/packages/nowpayments-ipn/"),
+        "success_url": _frontend_base() + "/?np_paid=1",
+        "cancel_url": _frontend_base() + "/?np_cancel=1",
+    }
+    try:
+        req = urllib.request.Request(
+            _now_api_base() + "/invoice",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"x-api-key": api_key, "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            inv = json.loads(resp.read().decode("utf-8") or "{}")
+    except Exception:
+        payment.delete()
+        return error("Payment provider is unavailable. Please try again in a minute.", status=502)
+    invoice_url = inv.get("invoice_url") or ""
+    if not invoice_url:
+        payment.delete()
+        return error("Could not start checkout. Please try again.", status=502)
+    payment.provider_ref = str(inv.get("id") or "")[:64]
+    payment.save(update_fields=["provider_ref"])
+    return JsonResponse({"invoice_url": invoice_url, "payment_id": str(payment.id)})
+
+
+def _now_sig_valid(payload, sig, secret):
+    """Verify NOWPayments IPN signature (HMAC-SHA512 of sorted-key JSON)."""
+    if not sig or not secret or not isinstance(payload, dict):
+        return False
+    sig = sig.strip().lower()
+    bodies = []
+    try:
+        bodies.append(json.dumps(payload, sort_keys=True).encode("utf-8"))
+    except Exception:
+        pass
+    try:
+        bodies.append(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    except Exception:
+        pass
+    try:
+        # NOWPayments signs from PHP json_encode, which escapes slashes.
+        bodies.append(json.dumps(payload, sort_keys=True, separators=(",", ":")).replace("/", "\\/").encode("utf-8"))
+    except Exception:
+        pass
+    for body in bodies:
+        expected = hmac.new(secret.encode("utf-8"), body, hashlib.sha512).hexdigest()
+        if hmac.compare_digest(expected, sig):
+            return True
+    return False
+
+
+@csrf_exempt
+def nowpayments_ipn_view(request):
+    """NOWPayments IPN callback: confirm payment, then activate package."""
+    if request.method != "POST":
+        return JsonResponse({"error": "Method not allowed."}, status=405)
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except Exception:
+        return JsonResponse({"error": "Invalid JSON."}, status=400)
+    secret = os.environ.get("NOW_IPN_KEY") or ""
+    sig = request.headers.get("x-nowpayments-sig") or ""
+    if not _now_sig_valid(payload, sig, secret):
+        return JsonResponse({"error": "Bad signature."}, status=401)
+    order_id = str(payload.get("order_id") or "")
+    payment_ref = str(payload.get("payment_id") or "")
+    payment = None
+    if order_id:
+        try:
+            payment = Payment.objects.get(id=order_id)
+        except (Payment.DoesNotExist, ValueError):
+            payment = None
+    if payment is None and payment_ref:
+        payment = Payment.objects.filter(provider_ref=payment_ref).first()
+    if payment is None:
+        return JsonResponse({"error": "Unknown order."}, status=404)
+    if payment.status == "Paid":
+        return JsonResponse({"ok": True})
+    status = str(payload.get("payment_status") or "")
+    if status == "finished":
+        try:
+            plan = Package.objects.get(code=payment.pkg)
+        except Package.DoesNotExist:
+            return JsonResponse({"error": "Unknown package."}, status=400)
+        payment.status = "Paid"
+        payment.demo = False
+        if payment_ref:
+            payment.provider_ref = payment_ref[:64]
+        payment.save(update_fields=["status", "demo", "provider_ref"])
+        _activate_package(payment.user, plan)
+        return JsonResponse({"ok": True})
+    if status == "refunded":
+        payment.status = "Refunded"
+        payment.save(update_fields=["status"])
+    # failed/expired/partially_paid/waiting: leave Pending (a fresh
+    # purchase attempt creates a new invoice); NOWPayments may retry.
+    return JsonResponse({"ok": True})
 
 
 @csrf_exempt

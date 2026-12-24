@@ -6,7 +6,7 @@ from django.shortcuts import render
 from django.urls import path, reverse
 from django.utils import timezone
 
-from .models import EmailSettings, NewsletterSend, Post, Subscriber, User, Package, Payment, Like, Message, Report
+from .models import EmailSettings, LandingPage, NewsletterSend, Post, Subscriber, User, Package, Payment, Like, Message, Report
 from .newsletter import build_connection, send_post_newsletter, unsubscribe_subscriber
 
 
@@ -238,3 +238,40 @@ class ReportAdmin(admin.ModelAdmin):
     list_display = ("kind", "status", "created_at", "reported")
     list_filter = ("status", "kind")
     search_fields = ("kind", "reason")
+
+
+@admin.register(LandingPage)
+class LandingPageAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "status", "noindex", "sort", "updated_at")
+    list_filter = ("status", "noindex")
+    search_fields = ("name", "slug", "h1", "meta_title", "meta_description")
+    prepopulated_fields = {"slug": ("name",)}
+    readonly_fields = ("created_at", "updated_at")
+    fieldsets = (
+        (None, {
+            "fields": ("name", "slug", "status"),
+        }),
+        ("SEO", {
+            "fields": ("meta_title", "meta_description", "keywords", "noindex"),
+        }),
+        ("Content", {
+            "fields": ("h1", "intro", "features", "faqs"),
+        }),
+        ("Featured image", {
+            "fields": ("featured_image", "featured_image_alt"),
+        }),
+        ("Ordering & dates", {
+            "fields": ("sort", "created_at", "updated_at"),
+        }),
+    )
+    actions = ("publish_pages", "unpublish_pages")
+
+    @admin.action(description="Publish selected landing pages")
+    def publish_pages(self, request, queryset):
+        count = queryset.update(status="published")
+        self.message_user(request, "Published %s landing page(s). Live at /lp/<slug> within a minute." % count, messages.SUCCESS)
+
+    @admin.action(description="Move selected landing pages to Draft")
+    def unpublish_pages(self, request, queryset):
+        count = queryset.update(status="draft")
+        self.message_user(request, "Moved %s landing page(s) to Draft (offline)." % count, messages.SUCCESS)

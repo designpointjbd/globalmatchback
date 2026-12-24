@@ -7,6 +7,7 @@ urlpatterns = [
     path("settings/", views_misc.settings_view, name="settings"),
     path("packages/", views_misc.packages_view, name="packages"),
     path("packages/purchase/", views_misc.purchase_view, name="package-purchase"),
+    path("packages/nowpayments-ipn/", views_misc.nowpayments_ipn_view, name="nowpayments-ipn"),
     path("dashboard/", views_misc.dashboard_view, name="dashboard"),
     path("auth/register/", views_auth.register_view, name="register"),
     path("auth/login/", views_auth.login_view, name="login"),
@@ -44,4 +45,5 @@ urlpatterns = [
     path("admin/packages/", views_admin.admin_packages_view, name="admin-packages"),
     path("newsletter/subscribe/", views_public.subscribe_view, name="newsletter-subscribe"),
     path("newsletter/unsubscribe/", views_public.unsubscribe_api_view, name="newsletter-unsubscribe-api"),
+    path("landings/", views_public.landings_view, name="landings-api"),
 ]
