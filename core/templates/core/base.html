@@ -16,74 +16,77 @@
   *{box-sizing:border-box}
   body{font-family:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#25224e;margin:0;line-height:1.6;background:#fff}
   a{color:#e11d63}
-  .gm-header{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:12px 20px}
-  .gm-header-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-  .gm-logo{color:#fff;text-decoration:none;font-weight:800;font-size:24px;letter-spacing:-.3px}
+  /* Header mirrors the homepage: branded logo over the brand gradient */
+  .gm-header{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:14px 20px}
+  .gm-header-inner{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:16px}
+  .gm-logo{color:#fff;text-decoration:none;font-weight:500;font-size:22px;letter-spacing:-.3px;text-shadow:0 1px 8px rgba(120,0,45,.45)}
   .gm-logo span{color:#ffc61a}
-  .gm-nav{display:flex;gap:18px;margin-left:8px;flex-wrap:wrap}
-  .gm-nav a{color:#fff;text-decoration:none;font-weight:700;font-size:15px}
-  .gm-nav a:hover{text-decoration:underline}
-  .gm-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
-  .gm-btn{display:inline-block;text-decoration:none;font-weight:800;font-size:14px;border-radius:999px;padding:8px 18px}
-  .gm-btn-login{color:#fff;border:2px solid #fff}
-  .gm-btn-join{background:#fff;color:#e11d63}
+  .gm-header-links{margin-left:auto;display:flex;gap:18px}
+  .gm-header-links a{color:#fff;text-decoration:none;font-weight:600;font-size:15px}
+  .gm-header-links a:hover{text-decoration:underline}
   main{max-width:760px;margin:0 auto;padding:28px 20px 48px}
   h1{line-height:1.25}
   .card{border:1px solid #eadff0;border-radius:14px;padding:18px 20px;margin:0 0 16px}
   .card h2{margin:0 0 6px;font-size:21px}
   .card a{color:#e11d63;text-decoration:none}
   .meta{color:#888;font-size:13px}
-  .btn{background:#e11d63;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:700;cursor:pointer;font-size:15px}
-  .gm-footer{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:40px 16px 30px;color:#fff;text-align:center}
-  .gm-footer-logo{font-size:clamp(20px,5.5vw,27px);font-weight:800;color:#fff;letter-spacing:-.3px}
+  .btn{background:#e11d63;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:600;cursor:pointer;font-size:15px}
+  /* Footer: brand column + legal column, newsletter centered below, then copyright */
+  .gm-footer{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:40px 20px 30px;color:#fff}
+  .gm-footer-cols{max-width:900px;margin:0 auto;display:flex;gap:48px;flex-wrap:wrap;justify-content:space-between;text-align:left}
+  .gm-footer-col{flex:1 1 220px;min-width:180px}
+  .gm-footer-logo{font-size:24px;font-weight:500;color:#fff;letter-spacing:-.3px}
   .gm-footer-logo span{color:#ffc61a}
-  .gm-footer-links{display:flex;flex-wrap:wrap;justify-content:center;gap:7px 22px;margin:16px 0 4px}
-  .gm-footer-links a{color:#fff;text-decoration:none;font-weight:700;font-size:16px}
-  .gm-footer-links a:hover{text-decoration:underline}
-  .gm-newsletter{margin:18px auto 4px;max-width:420px}
-  .gm-newsletter p{margin:0 0 8px;font-weight:700}
+  .gm-footer-heading{font-size:13px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;opacity:.85;margin:6px 0 0}
+  .gm-footer-col nav{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .gm-footer-col a{color:#fff;text-decoration:none;font-weight:400;font-size:16px}
+  .gm-footer-col a:hover{text-decoration:underline}
+  .gm-newsletter{margin:32px auto 0;max-width:420px;text-align:center}
+  .gm-newsletter-label{margin:0 0 8px;font-weight:400}
   .gm-newsletter form{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   .gm-newsletter input{flex:1 1 220px;max-width:280px;border:0;border-radius:999px;padding:10px 16px;font-size:15px}
-  .gm-newsletter button{border:0;border-radius:999px;padding:10px 20px;font-weight:800;background:#25224e;color:#fff;cursor:pointer}
-  .gm-newsletter-note{font-size:13px;opacity:.92;margin-top:8px}
-  .gm-copy{color:rgba(255,255,255,.92);font-size:13px;margin:18px 0 0}
-  @media (max-width:640px){.gm-nav{display:none}}
+  .gm-newsletter button{border:0;border-radius:999px;padding:10px 20px;font-weight:600;background:#25224e;color:#fff;cursor:pointer}
+  .gm-newsletter-note{font-size:13px;font-weight:400;opacity:.92;margin:8px 0 0}
+  .gm-copy{color:rgba(255,255,255,.92);font-size:13px;font-weight:400;margin:22px 0 0;text-align:center}
+  @media (max-width:640px){.gm-footer-cols{flex-direction:column;gap:28px}}
 </style>
 </head>
 <body>
 <header class="gm-header">
   <div class="gm-header-inner">
     <a class="gm-logo" href="https://seekbride.com/">Global<span>Match</span></a>
-    <nav class="gm-nav" aria-label="Main">
-      <a href="https://seekbride.com/">Home</a>
-      <a href="https://seekbride.com/package">Packages</a>
-      <a href="{% url 'post-list' %}">Blog</a>
-      <a href="https://seekbride.com/safety">Safety Tips</a>
-      <a href="https://seekbride.com/faq">FAQ</a>
+    <nav class="gm-header-links" aria-label="Account">
+      <a href="https://seekbride.com/login">Log in</a>
+      <a href="https://seekbride.com/register">Join free</a>
     </nav>
-    <div class="gm-actions">
-      <a class="gm-btn gm-btn-login" href="https://seekbride.com/login">Log in</a>
-      <a class="gm-btn gm-btn-join" href="https://seekbride.com/register">Join free</a>
-    </div>
   </div>
 </header>
 <main>
 {% block content %}{% endblock %}
 </main>
 <footer class="gm-footer">
-  <div class="gm-footer-logo">Global<span>Match</span></div>
-  <nav class="gm-footer-links" aria-label="Footer">
-    <a href="https://seekbride.com/about">About</a>
-    <a href="{% url 'post-list' %}">Blog</a>
-    <a href="https://seekbride.com/contact">Contact</a>
-    <a href="https://seekbride.com/privacy">Privacy Policy</a>
-    <a href="https://seekbride.com/terms">Terms</a>
-    <a href="https://seekbride.com/refund">Refund Policy</a>
-    <a href="https://seekbride.com/safety">Safety Tips</a>
-    <a href="https://seekbride.com/faq">FAQ</a>
-  </nav>
+  <div class="gm-footer-cols">
+    <div class="gm-footer-col">
+      <div class="gm-footer-logo">Global<span>Match</span></div>
+      <nav aria-label="Footer">
+        <a href="https://seekbride.com/about">About</a>
+        <a href="{% url 'post-list' %}">Blog</a>
+        <a href="https://seekbride.com/contact">Contact</a>
+        <a href="https://seekbride.com/faq">FAQ</a>
+      </nav>
+    </div>
+    <div class="gm-footer-col">
+      <p class="gm-footer-heading">Legal</p>
+      <nav aria-label="Legal">
+        <a href="https://seekbride.com/privacy">Privacy Policy</a>
+        <a href="https://seekbride.com/terms">Terms of Service</a>
+        <a href="https://seekbride.com/refund">Refund Policy</a>
+        <a href="https://seekbride.com/safety">Safety Tips</a>
+      </nav>
+    </div>
+  </div>
   <div class="gm-newsletter">
-    <p>Newsletter subscription</p>
+    <p class="gm-newsletter-label">Newsletter subscription</p>
     <form id="gmNewsletterForm" novalidate>
       <input type="email" id="gmNewsletterEmail" placeholder="Your email address" aria-label="Email address" autocomplete="email" required>
       <button type="submit">Subscribe</button>
