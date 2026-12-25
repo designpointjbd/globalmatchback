@@ -16,14 +16,20 @@
   *{box-sizing:border-box}
   body{font-family:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#25224e;margin:0;line-height:1.6;background:#fff}
   a{color:#e11d63}
-  /* Header mirrors the homepage: branded logo over the brand gradient */
-  .gm-header{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:14px 20px}
-  .gm-header-inner{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:16px}
-  .gm-logo{color:#fff;text-decoration:none;font-weight:500;font-size:22px;letter-spacing:-.3px;text-shadow:0 1px 8px rgba(120,0,45,.45)}
-  .gm-logo span{color:#ffc61a}
-  .gm-header-links{margin-left:auto;display:flex;gap:18px}
-  .gm-header-links a{color:#fff;text-decoration:none;font-weight:600;font-size:15px}
-  .gm-header-links a:hover{text-decoration:underline}
+  .gm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  /* Global header = replica of the app topbar (logged-out state): black strip + logo bar + hamburger */
+  .gm-topbar{position:sticky;top:0;z-index:60;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);border-bottom:1px solid #eadff0}
+  .gm-topstrip{background:#000;color:#fff;display:flex;align-items:center;gap:14px;padding:5px 14px}
+  .gm-select{background:#1c1c22;color:#fff;border:1px solid #3a3a44;border-radius:8px;padding:3px 8px;font-size:13px;font-family:inherit;max-width:170px}
+  .gm-theme-btn{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;display:flex;align-items:center;padding:2px}
+  .gm-topbar-inner{max-width:1180px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:8px;position:relative}
+  .gm-logo{font-family:"Nunito","Poppins",system-ui,sans-serif;font-weight:500;font-size:19px;color:#e11d63;text-decoration:none}
+  .gm-logo span{color:#7c5cff}
+  .gm-menu-btn{margin-left:auto;width:42px;height:42px;border:0;background:transparent;color:#25224e;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:none}
+  .gm-menu-panel{position:absolute;top:calc(100% + 8px);right:16px;z-index:85;width:max-content;max-width:calc(100vw - 16px);background:#fff;border:1px solid #eadff0;border-radius:16px;box-shadow:0 14px 40px rgba(40,0,20,.28);padding:8px;display:flex;flex-direction:column;gap:2px}
+  .gm-menu-item{display:flex;align-items:center;gap:10px;text-align:left;color:#25224e;font-weight:500;font-size:15px;line-height:1.4;padding:11px 13px;border-radius:10px;text-decoration:none}
+  .gm-menu-item:hover{background:#fdf2f7}
+  .gm-menu-item svg{width:20px;height:20px;flex:none}
   main{max-width:760px;margin:0 auto;padding:28px 20px 48px}
   h1{line-height:1.25}
   .card{border:1px solid #eadff0;border-radius:14px;padding:18px 20px;margin:0 0 16px}
@@ -31,35 +37,94 @@
   .card a{color:#e11d63;text-decoration:none}
   .meta{color:#888;font-size:13px}
   .btn{background:#e11d63;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:600;cursor:pointer;font-size:15px}
-  /* Footer: brand column + legal column, newsletter centered below, then copyright */
-  .gm-footer{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:40px 20px 30px;color:#fff}
-  .gm-footer-cols{max-width:900px;margin:0 auto;display:flex;gap:48px;flex-wrap:wrap;justify-content:space-between;text-align:left}
-  .gm-footer-col{flex:1 1 220px;min-width:180px}
+  /* Footer: 3 columns (brand+account | site links | legal), newsletter centered below, then copyright */
+  .gm-footer{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:44px 20px 30px;color:#fff}
+  .gm-footer-cols{max-width:1000px;margin:0 auto;display:flex;gap:56px;flex-wrap:wrap;justify-content:space-between;text-align:left}
+  .gm-footer-col{flex:1 1 200px;min-width:180px}
   .gm-footer-logo{font-size:24px;font-weight:500;color:#fff;letter-spacing:-.3px}
   .gm-footer-logo span{color:#ffc61a}
-  .gm-footer-heading{font-size:13px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;opacity:.85;margin:6px 0 0}
-  .gm-footer-col nav{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .gm-footer-col nav{display:flex;flex-direction:column;gap:9px;margin-top:16px}
   .gm-footer-col a{color:#fff;text-decoration:none;font-weight:400;font-size:16px}
   .gm-footer-col a:hover{text-decoration:underline}
-  .gm-newsletter{margin:32px auto 0;max-width:420px;text-align:center}
+  .gm-footer-heading{font-size:13px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;opacity:.85;margin:0;padding-top:8px}
+  .gm-footer-colpad{padding-top:40px}
+  .gm-newsletter{margin:36px auto 0;max-width:420px;text-align:center}
   .gm-newsletter-label{margin:0 0 8px;font-weight:400}
   .gm-newsletter form{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   .gm-newsletter input{flex:1 1 220px;max-width:280px;border:0;border-radius:999px;padding:10px 16px;font-size:15px}
   .gm-newsletter button{border:0;border-radius:999px;padding:10px 20px;font-weight:600;background:#25224e;color:#fff;cursor:pointer}
   .gm-newsletter-note{font-size:13px;font-weight:400;opacity:.92;margin:8px 0 0}
-  .gm-copy{color:rgba(255,255,255,.92);font-size:13px;font-weight:400;margin:22px 0 0;text-align:center}
-  @media (max-width:640px){.gm-footer-cols{flex-direction:column;gap:28px}}
+  .gm-copy{color:rgba(255,255,255,.92);font-size:13px;font-weight:400;margin:24px 0 0;text-align:center}
+  @media (max-width:640px){.gm-footer-cols{flex-direction:column;gap:28px}.gm-footer-colpad{padding-top:0}.gm-footer-heading{padding-top:0}}
+  /* Dark mode (same html.dark mechanism + storage key as the app) */
+  .dark body{background:#17122b;color:#efeaff}
+  .dark .gm-topbar{background:rgba(23,18,43,.88);border-bottom-color:#3a2f5e}
+  .dark .gm-logo{color:#f06595}
+  .dark .gm-logo span{color:#b197fc}
+  .dark .gm-menu-btn{color:#efeaff}
+  .dark .gm-menu-panel{background:#241a45;border-color:#3a2f5e}
+  .dark .gm-menu-item{color:#efeaff}
+  .dark .gm-menu-item:hover{background:#2e2260}
+  .dark .card{border-color:#3a2f5e}
+  .dark main a{color:#f06595}
+  .dark .meta{color:#a79fd0}
 </style>
 </head>
 <body>
-<header class="gm-header">
-  <div class="gm-header-inner">
-    <a class="gm-logo" href="https://seekbride.com/">Global<span>Match</span></a>
-    <nav class="gm-header-links" aria-label="Account">
-      <a href="https://seekbride.com/login">Log in</a>
-      <a href="https://seekbride.com/register">Join free</a>
-    </nav>
+<header class="gm-topbar">
+  <div class="gm-topstrip">
+    <label class="gm-sr" for="gmCountrySel">Location</label>
+    <select id="gmCountrySel" class="gm-select" title="Location (auto) — change anytime" aria-label="Location">
+      <option value="">🌍 Auto</option>
+      <option value="PK">Pakistan</option>
+      <option value="IN">India</option>
+      <option value="BD">Bangladesh</option>
+      <option value="AE">UAE</option>
+      <option value="SA">Saudi Arabia</option>
+      <option value="GB">United Kingdom</option>
+      <option value="US">United States</option>
+      <option value="CA">Canada</option>
+      <option value="AU">Australia</option>
+      <option value="DE">Germany</option>
+      <option value="FR">France</option>
+      <option value="ES">Spain</option>
+      <option value="IT">Italy</option>
+      <option value="BR">Brazil</option>
+      <option value="NG">Nigeria</option>
+      <option value="ZA">South Africa</option>
+      <option value="TR">Türkiye</option>
+      <option value="ID">Indonesia</option>
+      <option value="MY">Malaysia</option>
+      <option value="PH">Philippines</option>
+      <option value="LK">Sri Lanka</option>
+      <option value="NP">Nepal</option>
+    </select>
+    <label class="gm-sr" for="gmLangSel">Language</label>
+    <select id="gmLangSel" class="gm-select" title="Language (auto) — change anytime" aria-label="Language">
+      <option value="en">🌐 English</option>
+      <option value="ur">اردو</option>
+      <option value="hi">हिन्दी</option>
+      <option value="ar">العربية</option>
+      <option value="bn">বাংলা</option>
+      <option value="fr">Français</option>
+      <option value="es">Español</option>
+      <option value="de">Deutsch</option>
+      <option value="tr">Türkçe</option>
+      <option value="id">Bahasa Indonesia</option>
+    </select>
+    <button type="button" class="gm-theme-btn" id="gmThemeBtn" title="Dark mode" aria-label="Toggle dark mode"><span id="gmThemeIcon" aria-hidden="true"></span></button>
   </div>
+  <div class="gm-topbar-inner">
+    <a class="gm-logo" href="https://seekbride.com/">Global<span>Match</span></a>
+    <button type="button" class="gm-menu-btn" id="gmMenuBtn" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="gmMenuPanel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+  </div>
+  <nav class="gm-menu-panel" id="gmMenuPanel" hidden role="menu" aria-label="Menu">
+    <a class="gm-menu-item" href="https://seekbride.com/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg><span>Home</span></a>
+    <a class="gm-menu-item" href="https://seekbride.com/pricing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Packages</span></a>
+    <a class="gm-menu-item" href="{% url 'post-list' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg><span>Blog</span></a>
+    <a class="gm-menu-item" href="https://seekbride.com/login"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg><span>Log in</span></a>
+    <a class="gm-menu-item" href="https://seekbride.com/register"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>Register</span></a>
+  </nav>
 </header>
 <main>
 {% block content %}{% endblock %}
@@ -68,7 +133,13 @@
   <div class="gm-footer-cols">
     <div class="gm-footer-col">
       <div class="gm-footer-logo">Global<span>Match</span></div>
-      <nav aria-label="Footer">
+      <nav aria-label="Account">
+        <a href="https://seekbride.com/login">Log in</a>
+        <a href="https://seekbride.com/register">Register</a>
+      </nav>
+    </div>
+    <div class="gm-footer-col">
+      <nav class="gm-footer-colpad" aria-label="Footer">
         <a href="https://seekbride.com/about">About</a>
         <a href="{% url 'post-list' %}">Blog</a>
         <a href="https://seekbride.com/contact">Contact</a>
@@ -97,9 +168,70 @@
 </footer>
 <script>
 (function(){
+  var MOON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  var SUN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="19.78" y1="4.22" x2="18.36" y2="5.64"/><line x1="19.78" y1="19.78" x2="18.36" y2="18.36"/></svg>';
+  function store(k, v){ try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
+  function read(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+
+  // Theme (same html.dark mechanism + gm-theme key as the app)
+  var themeBtn = document.getElementById("gmThemeBtn");
+  var themeIcon = document.getElementById("gmThemeIcon");
+  function syncThemeIcon(){
+    var dark = document.documentElement.classList.contains("dark");
+    if (themeIcon) themeIcon.innerHTML = dark ? SUN : MOON;
+    if (themeBtn) themeBtn.title = dark ? "Light mode" : "Dark mode";
+  }
+  if (read("gm-theme") === "dark") document.documentElement.classList.add("dark");
+  syncThemeIcon();
+  if (themeBtn) themeBtn.addEventListener("click", function(){
+    var dark = document.documentElement.classList.toggle("dark");
+    store("gm-theme", dark ? "dark" : "light");
+    syncThemeIcon();
+  });
+
+  // Country / language (same localStorage keys as the app topbar)
+  var countrySel = document.getElementById("gmCountrySel");
+  if (countrySel) {
+    if (read("gm_country_manual") && read("gm_country")) countrySel.value = read("gm_country");
+    countrySel.addEventListener("change", function(){
+      if (countrySel.value) { store("gm_country", countrySel.value); store("gm_country_manual", "1"); }
+      else { store("gm_country_manual", null); }
+    });
+  }
+  var langSel = document.getElementById("gmLangSel");
+  if (langSel) {
+    var savedLang = read("gm_lang");
+    if (savedLang) langSel.value = savedLang;
+    langSel.addEventListener("change", function(){
+      store("gm_lang", langSel.value);
+      store("gm_lang_manual", "1");
+    });
+  }
+
+  // Hamburger menu (same open/close behavior as the app)
+  var menuBtn = document.getElementById("gmMenuBtn");
+  var menuPanel = document.getElementById("gmMenuPanel");
+  function closeMenu(){
+    if (!menuPanel) return;
+    menuPanel.hidden = true;
+    if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+  }
+  if (menuBtn && menuPanel) {
+    menuBtn.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var opening = menuPanel.hidden;
+      menuPanel.hidden = !opening;
+      menuBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+    });
+    document.addEventListener("click", function(ev){
+      if (!menuPanel.hidden && !menuPanel.contains(ev.target)) closeMenu();
+    });
+    document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") closeMenu(); });
+  }
+
+  // Newsletter subscribe
   var form = document.getElementById("gmNewsletterForm");
-  if (!form) return;
-  form.addEventListener("submit", function(ev){
+  if (form) form.addEventListener("submit", function(ev){
     ev.preventDefault();
     var input = document.getElementById("gmNewsletterEmail");
     var note = document.getElementById("gmNewsletterNote");
