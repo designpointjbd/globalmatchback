@@ -30,7 +30,7 @@ def post_list_view(request):
             "posts": posts,
             "page_title": "%s Blog — stories, tips and news" % (settings.SITE_NAME or "GlobalMatch"),
             "page_description": "GlobalMatch news, matchmaking tips and stories from around the world.",
-            "canonical_path": reverse("post-list"),
+            "canonical_path": absolute_url(request, reverse("post-list")),
         },
     )
 
@@ -47,7 +47,7 @@ def post_detail_view(request, slug):
             "related_posts": related,
             "page_title": post.effective_meta_title,
             "page_description": post.effective_meta_description,
-            "canonical_path": post.get_absolute_url(),
+            "canonical_path": absolute_url(request, post.get_absolute_url()),
         },
     )
 
