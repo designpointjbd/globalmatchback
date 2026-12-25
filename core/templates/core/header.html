@@ -1,4 +1,5 @@
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800;900&family=Nunito:wght@500;600;700;800&display=swap');
 :root{--bg:#fff7f9;--surface:#ffffff;--ink:#2e1420;--muted:#8a6675;--line:#f3d7e0;--primary:#e11d63;--primary-dark:#b30f4d;--accent:#7c5cff;--free-bg:#ebfbee;--free-ink:#14632e;--demo-bg:#fff3bf;--demo-ink:#7a5b00;--gold-bg:#ffec99;--gold-ink:#7a5b00;--shadow:0 6px 24px rgba(190,40,90,.08);--topbar-h:110px;--chrome-h:150px}
   html.dark{--bg:#171017;--surface:#221722;--ink:#f9edf3;--muted:#c9a9b6;--line:#3d2a38;--primary:#f06595;--primary-dark:#f06595;--accent:#b197fc;--free-bg:#17301f;--free-ink:#8ce99a;--demo-bg:#3a2f10;--demo-ink:#ffd43b;--gold-bg:#4a3a08;--gold-ink:#ffd43b;--shadow:0 6px 24px rgba(0,0,0,.35)}
   /* Topbar: copied from the app homepage (.topbar/.topstrip/.topbar-inner/.logo/.select/.nav-btn) */
@@ -213,7 +214,7 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[kind] || paths.bell) + '</svg>';
   }
   var PAGE_LABELS = {landing:"Home",pricing:"Pricing",login:"Log in",register:"Register",forgot:"Forgot password",reset:"Reset password",dashboard:"Dashboard",notifications:"Notifications",settings:"Settings",discover:"Discover",liked:"Liked You",matches:"Messages",matchcards:"Matches",package:"My Package",profile:"My Profile",admin:"Admin",admin_payments:"Payments",admin_users:"User Accounts",admin_disputes:"Disputes & Feedback",admin_pricing:"Packages & Pricing"};
-  var MENU_ICONS = {landing:"home",dashboard:"grid",admin:"shield",discover:"compass",liked:"heart",matchcards:"users",matches:"chat",notifications:"bell",package:"pack",profile:"usercheck",settings:"settings",admin_payments:"card",admin_users:"users",admin_disputes:"flag",admin_pricing:"tag"};
+  var MENU_ICONS = {landing:"home",pricing:"tag",login:"usercheck",register:"heart",dashboard:"grid",admin:"shield",discover:"compass",liked:"heart",matchcards:"users",matches:"chat",notifications:"bell",package:"pack",profile:"usercheck",settings:"settings",admin_payments:"card",admin_users:"users",admin_disputes:"flag",admin_pricing:"tag"};
   var appLanguage = "en";
   var langManual = false;
   var pricingCountry = detectCountry();
@@ -249,7 +250,7 @@
     var pages = ["landing","pricing","login","register"]; // navPagesFor("anonymous") - guest menu
     var panel = $("menuPanelEl");
     if (panel) {
-      panel.innerHTML = pages.map(function(p){ return '<button type="button" class="menu-item" data-goto="' + p + '"><span class="menu-ico">' + icoSvg(MENU_ICONS[p] || "bell") + '</span>' + esc(PAGE_LABELS[p]) + "</button>"; }).join("") + '<a class="menu-item" href="' + blogUrl + '"><span class="menu-ico">' + icoSvg("article") + '</span><span>Blog</span></a>';
+      panel.innerHTML = pages.map(function(p){ return '<button type="button" class="menu-item" data-goto="' + p + '"><span class="menu-ico">' + icoSvg(MENU_ICONS[p] || "bell") + '</span>' + esc(PAGE_LABELS[p]) + "</button>"; }).join("") + '<a class="menu-item active" href="' + blogUrl + '"><span class="menu-ico">' + icoSvg("article") + '</span><span>Blog</span><span>✓</span></a>';
     }
   }
   renderNav();
