@@ -118,17 +118,16 @@ CRON_SECRET = os.environ.get("CRON_SECRET", "")
 # Comma-separated browser origins allowed to call the API (the frontend origin).
 CORS_ALLOWED_ORIGINS = _env_list(
     "CORS_ALLOWED_ORIGINS",
-    "http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5500,http://localhost:5500,http://127.0.0.1:8000,http://localhost:8000,https://globalmatchfront.designpointjbd.workers.dev",
+    "https://seekbride.com,https://www.seekbride.com,https://globalmatchfront.designpointjbd.workers.dev,http://127.0.0.1:8787,http://localhost:8787,http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5500,http://localhost:5500,http://127.0.0.1:8000,http://localhost:8000",
 )
 MAX_USERS = int(os.environ.get("MAX_USERS", "5000"))
 MAX_THREAD = 1000
 
 # --- Site / SEO / newsletter ----------------------------------------------------
 SITE_NAME = os.environ.get("SITE_NAME", "GlobalMatch")
-# Public base URL of this backend, e.g. https://your-api.vercel.app — used for
-# absolute post links in sitemap.xml and newsletter emails. Leave empty to
-# fall back to the current request's host.
-SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "").rstrip("/")
+# Public base URL of the frontend, used for absolute post links in sitemap.xml
+# and newsletter emails. Set SITE_BASE_URL="" to fall back to the request host.
+SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "https://seekbride.com").rstrip("/")
 
 # Email fallback from environment variables. The primary, admin-editable
 # settings live in the "Email settings" record in Django admin (see
