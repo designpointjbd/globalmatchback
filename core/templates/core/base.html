@@ -14,22 +14,41 @@
 {% block extra_head %}{% endblock %}
 <style>
   *{box-sizing:border-box}
+  :root{--bg:#fff7f9;--surface:#ffffff;--ink:#2e1420;--line:#f3d7e0;--primary:#e11d63}
+  .dark{--bg:#171017;--surface:#221722;--ink:#f9edf3;--line:#3d2a38;--primary:#f06595}
   body{font-family:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#25224e;margin:0;line-height:1.6;background:#fff}
   a{color:#e11d63}
   .gm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  /* Global header = replica of the app topbar (logged-out state): black strip + logo bar + hamburger */
+  /* Global header = replica of the app topbar (logged-out state): black strip + logo bar + the app's own hamburger/menu (same markup, CSS and toggle JS as the homepage) */
   .gm-topbar{position:sticky;top:0;z-index:60;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);border-bottom:1px solid #eadff0}
   .gm-topstrip{background:#000;color:#fff;display:flex;align-items:center;gap:14px;padding:5px 14px}
-  .gm-select{background:#1c1c22;color:#fff;border:1px solid #3a3a44;border-radius:8px;padding:3px 8px;font-size:13px;font-family:inherit;max-width:170px}
-  .gm-theme-btn{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;display:flex;align-items:center;padding:2px}
+  .gm-select{background:#1c1c22;color:#fff;border:1px solid #3a3a44;border-radius:8px;padding:3px 8px;font-size:13px;font-family:inherit;flex:1 1 0;min-width:0;max-width:170px}
+  .gm-theme-btn{margin-left:auto;background:none;border:0;color:#fff;cursor:pointer;display:flex;align-items:center;padding:2px;flex:none}
   .gm-topbar-inner{max-width:1180px;margin:0 auto;padding:10px 14px;display:flex;align-items:center;gap:8px;position:relative}
   .gm-logo{font-family:"Nunito","Poppins",system-ui,sans-serif;font-weight:500;font-size:19px;color:#e11d63;text-decoration:none}
   .gm-logo span{color:#7c5cff}
-  .gm-menu-btn{margin-left:auto;width:42px;height:42px;border:0;background:transparent;color:#25224e;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:none}
-  .gm-menu-panel{position:absolute;top:calc(100% + 8px);right:16px;z-index:85;width:max-content;max-width:calc(100vw - 16px);background:#fff;border:1px solid #eadff0;border-radius:16px;box-shadow:0 14px 40px rgba(40,0,20,.28);padding:8px;display:flex;flex-direction:column;gap:2px}
-  .gm-menu-item{display:flex;align-items:center;gap:10px;text-align:left;color:#25224e;font-weight:500;font-size:15px;line-height:1.4;padding:11px 13px;border-radius:10px;text-decoration:none}
-  .gm-menu-item:hover{background:#fdf2f7}
-  .gm-menu-item svg{width:20px;height:20px;flex:none}
+  /* Hamburger + dropdown: copied from the app homepage (.menu-btn.hero-menu / .menu-panel / .menu-item) */
+  .menu-btn{width:42px;height:42px;border:0;background:transparent;color:var(--ink);font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+  .menu-btn.hero-menu{position:fixed;top:calc(var(--topbar-h,110px) - 42px);right:16px;z-index:92;background:transparent;border:0;box-shadow:none;color:var(--ink);transition:opacity .6s ease}
+  .gm-topbar-inner .menu-btn.hero-menu{position:static;margin-left:auto}
+  .menu-btn.hero-menu.idle{opacity:.3}
+  .menu-btn.hero-menu .menu-ico-hamburger{display:inline-flex;align-items:center;justify-content:center}
+  .menu-btn.hero-menu .menu-user-avatar{display:none;width:40px;height:40px;box-sizing:border-box;flex:none;border-radius:50%;overflow:hidden;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:700;background:#7c5cff;border:2px solid rgba(255,255,255,.9);box-shadow:0 2px 8px rgba(40,0,20,.28)}
+  .menu-btn.hero-menu .menu-user-photo{width:100%;height:100%;object-fit:cover;display:block}
+  .menu-btn.hero-menu .menu-user-photo[hidden],.menu-btn.hero-menu .menu-user-initials[hidden]{display:none!important}
+  html.gm-has-session .menu-btn.hero-menu .menu-ico-hamburger{display:none}
+  html.gm-has-session .menu-btn.hero-menu .menu-user-avatar{display:inline-flex}
+  html.gm-has-session .menu-btn.hero-menu.idle{opacity:1}
+  html:not(.gm-has-session) .menu-btn.hero-menu .menu-user-avatar{display:none}
+  .menu-panel{position:fixed;z-index:85;width:max-content;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(40,0,20,.28);padding:8px;display:flex;flex-direction:column;gap:2px}
+  .menu-panel[hidden]{display:none}
+  .menu-item{text-align:left;border:0;background:transparent;color:var(--ink);font-weight:500;font-size:15px;padding:11px 13px;border-radius:10px;cursor:pointer;font-family:inherit;display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-decoration:none}
+  .menu-item:hover{background:var(--bg)}
+  .menu-item>span:not(.menu-ico){margin-left:10px}
+  .menu-ico{width:24px;height:24px;flex:none;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent);margin-right:10px}
+  .menu-ico svg{width:15px;height:15px;display:block}
+  .menu-item.active{color:var(--primary);background:#ffe3ec}
+  html.dark .menu-item.active{background:#4a1228}
   main{max-width:760px;margin:0 auto;padding:28px 20px 48px}
   h1{line-height:1.25}
   .card{border:1px solid #eadff0;border-radius:14px;padding:18px 20px;margin:0 0 16px}
@@ -37,10 +56,10 @@
   .card a{color:#e11d63;text-decoration:none}
   .meta{color:#888;font-size:13px}
   .btn{background:#e11d63;color:#fff;border:0;border-radius:999px;padding:12px 22px;font-weight:600;cursor:pointer;font-size:15px}
-  /* Footer: 3 columns (brand+account | site links | legal), newsletter centered below, then copyright */
+  /* Footer: 3 columns (brand+account | site links | legal), newsletter centered below, then copyright. Responsive grid: 3 cols -> 2 cols (tablet) -> 1 col (mobile) */
   .gm-footer{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:44px 20px 30px;color:#fff}
-  .gm-footer-cols{max-width:1000px;margin:0 auto;display:flex;gap:56px;flex-wrap:wrap;justify-content:space-between;text-align:left}
-  .gm-footer-col{flex:1 1 200px;min-width:180px}
+  .gm-footer-cols{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:24px 56px;text-align:left}
+  .gm-footer-col{min-width:0}
   .gm-footer-logo{font-size:24px;font-weight:500;color:#fff;letter-spacing:-.3px}
   .gm-footer-logo span{color:#ffc61a}
   .gm-footer-col nav{display:flex;flex-direction:column;gap:9px;margin-top:16px}
@@ -55,16 +74,23 @@
   .gm-newsletter button{border:0;border-radius:999px;padding:10px 20px;font-weight:600;background:#25224e;color:#fff;cursor:pointer}
   .gm-newsletter-note{font-size:13px;font-weight:400;opacity:.92;margin:8px 0 0}
   .gm-copy{color:rgba(255,255,255,.92);font-size:13px;font-weight:400;margin:24px 0 0;text-align:center}
-  @media (max-width:640px){.gm-footer-cols{flex-direction:column;gap:28px}.gm-footer-colpad{padding-top:0}.gm-footer-heading{padding-top:0}}
+  @media (max-width:900px){.gm-footer-cols{grid-template-columns:1fr 1fr;gap:36px 40px}.gm-footer-colpad{padding-top:0}}
+  @media (max-width:560px){
+    .gm-footer{padding:36px 20px 26px}
+    .gm-footer-cols{grid-template-columns:1fr;gap:28px}
+    .gm-footer-heading{padding-top:0}
+    .gm-footer-col a{display:inline-block;padding:3px 0}
+    .gm-newsletter form{flex-direction:column;align-items:stretch}
+    .gm-newsletter input{flex:none;max-width:none;width:100%}
+    .gm-newsletter button{width:100%}
+    .gm-topstrip{gap:8px;padding:5px 10px}
+    .gm-select{font-size:12px;padding:3px 6px}
+  }
   /* Dark mode (same html.dark mechanism + storage key as the app) */
   .dark body{background:#17122b;color:#efeaff}
   .dark .gm-topbar{background:rgba(23,18,43,.88);border-bottom-color:#3a2f5e}
   .dark .gm-logo{color:#f06595}
   .dark .gm-logo span{color:#b197fc}
-  .dark .gm-menu-btn{color:#efeaff}
-  .dark .gm-menu-panel{background:#241a45;border-color:#3a2f5e}
-  .dark .gm-menu-item{color:#efeaff}
-  .dark .gm-menu-item:hover{background:#2e2260}
   .dark .card{border-color:#3a2f5e}
   .dark main a{color:#f06595}
   .dark .meta{color:#a79fd0}
@@ -116,16 +142,16 @@
   </div>
   <div class="gm-topbar-inner">
     <a class="gm-logo" href="https://seekbride.com/">Global<span>Match</span></a>
-    <button type="button" class="gm-menu-btn" id="gmMenuBtn" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="gmMenuPanel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+    <button type="button" class="menu-btn hero-menu" id="menuBtnHero" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="menuPanelEl"><span class="menu-ico-hamburger" id="menuHamburgerEl" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></span><span class="menu-user-avatar" id="menuUserAvatarEl" aria-hidden="true"><img class="menu-user-photo" id="menuUserPhotoEl" alt="" hidden><span class="menu-user-initials" id="menuUserInitialsEl"></span></span></button>
   </div>
-  <nav class="gm-menu-panel" id="gmMenuPanel" hidden role="menu" aria-label="Menu">
-    <a class="gm-menu-item" href="https://seekbride.com/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg><span>Home</span></a>
-    <a class="gm-menu-item" href="https://seekbride.com/pricing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Packages</span></a>
-    <a class="gm-menu-item" href="{% url 'post-list' %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg><span>Blog</span></a>
-    <a class="gm-menu-item" href="https://seekbride.com/login"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg><span>Log in</span></a>
-    <a class="gm-menu-item" href="https://seekbride.com/register"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>Register</span></a>
-  </nav>
 </header>
+<div class="menu-panel" id="menuPanelEl" hidden role="menu" aria-label="Menu">
+  <a class="menu-item" href="https://seekbride.com/"><span class="menu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg></span><span>Home</span></a>
+  <a class="menu-item" href="https://seekbride.com/pricing"><span class="menu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></span><span>Pricing</span></a>
+  <a class="menu-item" href="https://seekbride.com/login"><span class="menu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg></span><span>Log in</span></a>
+  <a class="menu-item" href="https://seekbride.com/register"><span class="menu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0 7.78z"/></svg></span><span>Register</span></a>
+  <a class="menu-item active" href="{% url 'post-list' %}"><span class="menu-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg></span><span>Blog</span><span>✓</span></a>
+</div>
 <main>
 {% block content %}{% endblock %}
 </main>
@@ -208,26 +234,34 @@
     });
   }
 
-  // Hamburger menu (same open/close behavior as the app)
-  var menuBtn = document.getElementById("gmMenuBtn");
-  var menuPanel = document.getElementById("gmMenuPanel");
+  // Hamburger menu: same component + toggle/positioning code as the app homepage
+  var menuPanelEl = document.getElementById("menuPanelEl");
   function closeMenu(){
-    if (!menuPanel) return;
-    menuPanel.hidden = true;
-    if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+    if (!menuPanelEl) return;
+    menuPanelEl.hidden = true;
+    var mb = document.getElementById("menuBtnHero"); if (mb) mb.setAttribute("aria-expanded", "false");
   }
-  if (menuBtn && menuPanel) {
-    menuBtn.addEventListener("click", function(ev){
-      ev.stopPropagation();
-      var opening = menuPanel.hidden;
-      menuPanel.hidden = !opening;
-      menuBtn.setAttribute("aria-expanded", opening ? "true" : "false");
-    });
-    document.addEventListener("click", function(ev){
-      if (!menuPanel.hidden && !menuPanel.contains(ev.target)) closeMenu();
-    });
-    document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") closeMenu(); });
+  function toggleMenu(btn){
+    if (!menuPanelEl || !btn) return;
+    if (!menuPanelEl.hidden) { closeMenu(); return; }
+    var r = btn.getBoundingClientRect();
+    menuPanelEl.style.top = (r.bottom + 8) + "px";
+    menuPanelEl.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+    menuPanelEl.style.left = "auto";
+    menuPanelEl.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
   }
+  var menuBtnHero = document.getElementById("menuBtnHero");
+  if (menuBtnHero) menuBtnHero.addEventListener("click", function(ev){ ev.stopPropagation(); toggleMenu(menuBtnHero); });
+  document.addEventListener("click", function(ev){
+    if (!menuPanelEl || menuPanelEl.hidden) return;
+    if (menuPanelEl.contains(ev.target)) {
+      if (ev.target.closest && ev.target.closest("a")) closeMenu();
+      return;
+    }
+    closeMenu();
+  });
+  document.addEventListener("keydown", function(ev){ if (ev.key === "Escape") closeMenu(); });
 
   // Newsletter subscribe
   var form = document.getElementById("gmNewsletterForm");
