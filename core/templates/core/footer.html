@@ -1,0 +1,98 @@
+<style>
+  /* Footer: 3 columns (brand+account | site links | legal), newsletter centered below, then copyright. Responsive grid: 3 cols -> 2 cols (tablet) -> 1 col (mobile) */
+  .gm-footer{background:linear-gradient(90deg,#ff7a18 0%,#e91e63 100%);padding:44px 20px 30px;color:#fff}
+  .gm-footer-cols{max-width:1000px;margin:0 auto;display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:24px 56px;text-align:left}
+  .gm-footer-col{min-width:0}
+  .gm-footer-logo{font-size:24px;font-weight:500;color:#fff;letter-spacing:-.3px}
+  .gm-footer-logo span{color:#ffc61a}
+  .gm-footer-col nav{display:flex;flex-direction:column;gap:9px;margin-top:16px}
+  .gm-footer-col a{color:#fff;text-decoration:none;font-weight:400;font-size:16px}
+  .gm-footer-col a:hover{text-decoration:underline}
+  .gm-footer-heading{font-size:13px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;opacity:.85;margin:0;padding-top:8px}
+  .gm-footer-colpad{padding-top:40px}
+  .gm-newsletter{margin:36px auto 0;max-width:420px;text-align:center}
+  .gm-newsletter-label{margin:0 0 8px;font-weight:400}
+  .gm-newsletter form{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .gm-newsletter input{flex:1 1 220px;max-width:280px;border:0;border-radius:999px;padding:10px 16px;font-size:15px}
+  .gm-newsletter button{border:0;border-radius:999px;padding:10px 20px;font-weight:600;background:#25224e;color:#fff;cursor:pointer}
+  .gm-newsletter-note{font-size:13px;font-weight:400;opacity:.92;margin:8px 0 0}
+  .gm-copy{color:rgba(255,255,255,.92);font-size:13px;font-weight:400;margin:24px 0 0;text-align:center}
+  @media (max-width:900px){.gm-footer-cols{grid-template-columns:1fr 1fr;gap:36px 40px}.gm-footer-colpad{padding-top:0}}
+  @media (max-width:560px){
+    .gm-footer{padding:36px 20px 26px}
+    .gm-footer-cols{grid-template-columns:1fr;gap:28px}
+    .gm-footer-heading{padding-top:0}
+    .gm-footer-col a{display:inline-block;padding:3px 0}
+    .gm-footer-legal{text-align:center}
+    .gm-footer-legal .gm-footer-heading{font-size:11px;letter-spacing:2px;opacity:.8}
+    .gm-footer-legal nav{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 0;margin-top:8px}
+    .gm-footer-legal nav a{font-size:13px;line-height:1.5;padding:2px 0;white-space:nowrap}
+    .gm-footer-legal nav a + a::before{content:"·";margin:0 9px;opacity:.75}
+    .gm-newsletter form{flex-direction:column;align-items:stretch}
+    .gm-newsletter input{flex:none;max-width:none;width:100%}
+    .gm-newsletter button{width:100%}
+  }
+</style>
+<footer class="gm-footer">
+  <div class="gm-footer-cols">
+    <div class="gm-footer-col">
+      <div class="gm-footer-logo">Global<span>Match</span></div>
+      <nav aria-label="Account">
+        <a href="https://seekbride.com/login">Log in</a>
+        <a href="https://seekbride.com/register">Register</a>
+      </nav>
+    </div>
+    <div class="gm-footer-col">
+      <nav class="gm-footer-colpad" aria-label="Footer">
+        <a href="https://seekbride.com/about">About</a>
+        <a href="{% url 'post-list' %}">Blog</a>
+        <a href="https://seekbride.com/contact">Contact</a>
+        <a href="https://seekbride.com/faq">FAQ</a>
+      </nav>
+    </div>
+    <div class="gm-footer-col gm-footer-legal">
+      <p class="gm-footer-heading">Legal</p>
+      <nav aria-label="Legal">
+        <a href="https://seekbride.com/privacy">Privacy Policy</a>
+        <a href="https://seekbride.com/terms">Terms of Service</a>
+        <a href="https://seekbride.com/refund">Refund Policy</a>
+        <a href="https://seekbride.com/safety">Safety Tips</a>
+      </nav>
+    </div>
+  </div>
+  <div class="gm-newsletter">
+    <p class="gm-newsletter-label">Newsletter subscription</p>
+    <form id="gmNewsletterForm" novalidate>
+      <input type="email" id="gmNewsletterEmail" placeholder="Your email address" aria-label="Email address" autocomplete="email" required>
+      <button type="submit">Subscribe</button>
+    </form>
+    <p class="gm-newsletter-note" id="gmNewsletterNote">New posts by email — no spam, unsubscribe anytime.</p>
+  </div>
+  <p class="gm-copy">© 2026 GlobalMatch · Women join free forever</p>
+</footer>
+<script>
+(function(){
+  // Newsletter subscribe
+  var form = document.getElementById("gmNewsletterForm");
+  if (form) form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var input = document.getElementById("gmNewsletterEmail");
+    var note = document.getElementById("gmNewsletterNote");
+    var email = (input.value || "").trim();
+    if (!email) { note.textContent = "Please enter your email address."; return; }
+    // Split literal so the Worker's blog-domain rewrite does not touch the API URL.
+    var nlApi = "https://api" + ".seekbride.com/api/newsletter/subscribe/";
+    fetch(nlApi, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, source: "blog-footer" })
+    }).then(function(r){
+      if (!r.ok) throw new Error("bad response");
+      note.textContent = "Subscribed — welcome! Please check your inbox.";
+      input.value = "";
+    }).catch(function(){
+      note.textContent = "Could not subscribe right now. Please try again later.";
+    });
+  });
+})();
+</script>
