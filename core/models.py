@@ -1,3 +1,6 @@
+import ast
+import json
+import re
 import uuid
 
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
@@ -383,6 +386,148 @@ class NewsletterSend(models.Model):
         return f"{self.post_id} ({self.status})"
 
 
+_LANDING_FIELDS = ("keywords", "intro", "features", "faqs")
+
+_LANDING_SHAPE_HINTS = {
+    "keywords": 'a JSON list of strings like ["dating in italy", "meet italian singles"]',
+    "intro": 'a JSON list of paragraph strings like ["First paragraph...", "Second paragraph..."]',
+    "features": 'a JSON list like [{"title": "Heading", "text": "Paragraph"}]',
+    "faqs": 'a JSON list like [{"q": "Question?", "a": "Answer."}]',
+}
+
+
+def _landing_shape_error(kind):
+    return ValidationError(
+        "Must be %s, or plain text (see the help text below the field)." % _LANDING_SHAPE_HINTS[kind]
+    )
+
+
+def _landing_blocks(text):
+    return [b.strip() for b in re.split(r"\n[ \t]*\n", text.strip()) if b.strip()]
+
+
+def _landing_join(lines):
+    return " ".join(" ".join(line.split()) for line in lines if line.strip()).strip()
+
+
+def _validate_landing_list(value, kind):
+    """Normalize an already-parsed list value, or raise ValidationError."""
+    if not isinstance(value, list):
+        raise _landing_shape_error(kind)
+    if kind in ("keywords", "intro"):
+        if any(not isinstance(v, str) for v in value):
+            raise _landing_shape_error(kind)
+        return [v.strip() for v in value if v.strip()]
+    key1, key2 = ("title", "text") if kind == "features" else ("q", "a")
+    out = []
+    for item in value:
+        if not isinstance(item, dict) or key1 not in item or key2 not in item:
+            raise _landing_shape_error(kind)
+        out.append({key1: str(item[key1]).strip(), key2: str(item[key2]).strip()})
+    return out
+
+
+def _parse_landing_plain(text, kind):
+    """Parse plain-text editing format for a landing list field.
+
+    keywords: one per line (commas also separate).
+    intro: paragraphs separated by a blank line.
+    features/faqs: blocks separated by a blank line; first line of each
+    block is the heading/question, the rest is the paragraph/answer.
+    Single-line "Heading: text" (features) and "Question? Answer"
+    (faqs) blocks are also split.
+    """
+    text = (text or "").strip()
+    if not text:
+        return []
+    if kind == "keywords":
+        out = []
+        for line in text.splitlines():
+            for part in line.split(","):
+                part = re.sub(r"^[-•*]\s*", "", part.strip()).strip()
+                if part:
+                    out.append(part)
+        return out
+    blocks = _landing_blocks(text)
+    if kind == "intro":
+        return [_landing_join(b.splitlines()) for b in blocks]
+    key1, key2 = ("title", "text") if kind == "features" else ("q", "a")
+    out = []
+    for block in blocks:
+        lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        first = re.sub(r"^#{1,6}\s*", "", lines[0]).strip()
+        if kind == "faqs":
+            first = re.sub(r"^(q|question)\s*:\s*", "", first, flags=re.I)
+        body = ""
+        if len(lines) == 1:
+            if kind == "features":
+                m = re.match(r"^([^:]{2,80}):\s+(.+)$", first)
+                if m:
+                    first, body = m.group(1).strip(), m.group(2).strip()
+            else:
+                m = re.match(r"^(.+?\?)\s+(.+)$", first)
+                if m:
+                    first, body = m.group(1).strip(), m.group(2).strip()
+        else:
+            rest = lines[1:]
+            if kind == "faqs" and rest:
+                rest[0] = re.sub(r"^(a|answer)\s*:\s*", "", rest[0], flags=re.I)
+            body = _landing_join(rest)
+            if first.endswith(":"):
+                first = first[:-1].strip()
+        out.append({key1: first, key2: body})
+    return out
+
+
+def parse_landing_field(value, kind):
+    """Accept a JSON value/string or plain text for a LandingPage list
+    field (kind is one of _LANDING_FIELDS); return the normalized list.
+    Raises ValidationError for text that looks like broken JSON or has
+    the wrong shape."""
+    if value is None:
+        return []
+    if isinstance(value, list):
+        return _validate_landing_list(value, kind)
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return []
+        if text[0] in "[{":
+            parsed = None
+            ok = False
+            for loader in (json.loads, ast.literal_eval):
+                try:
+                    parsed = loader(text)
+                    ok = True
+                    break
+                except Exception:
+                    pass
+            if not ok:
+                raise ValidationError(
+                    "That looks like JSON but could not be read. Fix the JSON, "
+                    "or replace it with plain text (see the help text below the field)."
+                )
+            if isinstance(parsed, str):
+                return _parse_landing_plain(parsed, kind)
+            return _validate_landing_list(parsed, kind)
+        return _parse_landing_plain(text, kind)
+    raise _landing_shape_error(kind)
+
+
+def _landing_value(value, kind):
+    """Safe version of parse_landing_field for serialization: never
+    raises, falls back to a plain-text parse of the raw value."""
+    try:
+        return parse_landing_field(value, kind)
+    except Exception:
+        try:
+            return _parse_landing_plain(str(value or ""), kind)
+        except Exception:
+            return []
+
+
 class LandingPage(models.Model):
     """SEO landing page, edited in Django admin.
 
@@ -390,6 +535,8 @@ class LandingPage(models.Model):
     GET /api/landings/ endpoint (see views_public.landings_view). JSON
     shapes: keywords/intro are lists of strings, features is a list of
     {"title": ..., "text": ...} dicts, faqs a list of {"q": ..., "a": ...}.
+    In the admin and in clean()/save() those fields also accept plain
+    text (see parse_landing_field); stored values are always lists.
     """
 
     STATUS_CHOICES = [("draft", "Draft"), ("published", "Published")]
@@ -400,13 +547,13 @@ class LandingPage(models.Model):
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="draft", help_text="Only Published pages are live at /lp/<slug>.")
     meta_title = models.CharField(max_length=200, help_text="Browser tab title + Google result title. Aim 50-60 characters.")
     meta_description = models.CharField(max_length=320, help_text="Google result snippet. Aim 140-160 characters.")
-    keywords = models.JSONField(default=list, blank=True, help_text='JSON list of strings, e.g. ["dating in italy", "meet italian singles"].')
+    keywords = models.JSONField(default=list, blank=True, help_text='JSON list of strings, e.g. ["dating in italy", "meet italian singles"] — or plain text, one keyword per line (commas also work).')
     featured_image = models.CharField(max_length=255, blank=True, default="", help_text="Image path on the site like /images/hero-1.webp, or a full https:// URL. Blank uses /images/hero-1.webp.")
     featured_image_alt = models.CharField(max_length=255, blank=True, default="", help_text="Describe the featured image (accessibility + SEO).")
     h1 = models.CharField(max_length=200, help_text="Main heading shown at the top of the page.")
-    intro = models.JSONField(default=list, blank=True, help_text='JSON list of paragraph strings, e.g. ["First paragraph...", "Second paragraph..."].')
-    features = models.JSONField(default=list, blank=True, help_text='JSON list of sections, e.g. [{"title": "Heading", "text": "Paragraph"}].')
-    faqs = models.JSONField(default=list, blank=True, help_text='JSON list of questions, e.g. [{"q": "Question?", "a": "Answer."}]. Also used as FAQ structured data.')
+    intro = models.JSONField(default=list, blank=True, help_text='JSON list of paragraph strings, e.g. ["First paragraph...", "Second paragraph..."] — or plain text paragraphs separated by a blank line.')
+    features = models.JSONField(default=list, blank=True, help_text='JSON list of sections, e.g. [{"title": "Heading", "text": "Paragraph"}] — or plain text: heading on its own line, paragraph below it, blank line between sections.')
+    faqs = models.JSONField(default=list, blank=True, help_text='JSON list of questions, e.g. [{"q": "Question?", "a": "Answer."}] — or plain text: question on its own line, answer below it, blank line between pairs. Also used as FAQ structured data.')
     noindex = models.BooleanField(default=False, help_text="Hide from search engines and the sitemap, but keep the page reachable by link.")
     sort = models.PositiveIntegerField(default=0, help_text="Ordering in the sitemap/API (lower first).")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -419,6 +566,15 @@ class LandingPage(models.Model):
         return self.name or self.h1 or self.slug or "Landing page"
 
     def save(self, *args, **kwargs):
+        # Plain-text values (seed/shell/admin bypassing clean) become
+        # lists before storage; broken JSON is left for clean() to report.
+        for kind in _LANDING_FIELDS:
+            val = getattr(self, kind)
+            if isinstance(val, str) and val.strip():
+                try:
+                    setattr(self, kind, parse_landing_field(val, kind))
+                except ValidationError:
+                    pass
         if not self.slug:
             base = slugify(self.name or self.h1)[:110] or "page"
             slug = base
@@ -432,22 +588,11 @@ class LandingPage(models.Model):
     def clean(self):
         super().clean()
         errors = {}
-        keywords = self.keywords or []
-        if not isinstance(keywords, list) or any(not isinstance(k, str) for k in keywords):
-            errors["keywords"] = "Must be a JSON list of strings."
-        intro = self.intro or []
-        if not isinstance(intro, list) or any(not isinstance(p, str) for p in intro):
-            errors["intro"] = "Must be a JSON list of paragraph strings."
-        features = self.features or []
-        if not isinstance(features, list) or any(
-            not isinstance(f, dict) or "title" not in f or "text" not in f for f in features
-        ):
-            errors["features"] = 'Must be a JSON list like [{"title": "...", "text": "..."}].'
-        faqs = self.faqs or []
-        if not isinstance(faqs, list) or any(
-            not isinstance(f, dict) or "q" not in f or "a" not in f for f in faqs
-        ):
-            errors["faqs"] = 'Must be a JSON list like [{"q": "Question?", "a": "Answer."}].'
+        for kind in _LANDING_FIELDS:
+            try:
+                setattr(self, kind, parse_landing_field(getattr(self, kind), kind))
+            except ValidationError as exc:
+                errors[kind] = exc.messages[0] if exc.messages else "Invalid value."
         if errors:
             raise ValidationError(errors)
 
@@ -458,19 +603,19 @@ class LandingPage(models.Model):
             "draft": False,
             "metaTitle": self.meta_title,
             "metaDescription": self.meta_description,
-            "keywords": [str(k) for k in (self.keywords or [])],
+            "keywords": [str(k) for k in _landing_value(self.keywords, "keywords")],
             "featuredImage": self.featured_image,
             "featuredImageAlt": self.featured_image_alt,
             "h1": self.h1,
-            "intro": [str(p) for p in (self.intro or [])],
+            "intro": [str(p) for p in _landing_value(self.intro, "intro")],
             "features": [
                 {"title": str(f.get("title") or ""), "text": str(f.get("text") or "")}
-                for f in (self.features or [])
+                for f in _landing_value(self.features, "features")
                 if isinstance(f, dict)
             ],
             "faqs": [
                 {"q": str(f.get("q") or ""), "a": str(f.get("a") or "")}
-                for f in (self.faqs or [])
+                for f in _landing_value(self.faqs, "faqs")
                 if isinstance(f, dict)
             ],
             "noindex": bool(self.noindex),

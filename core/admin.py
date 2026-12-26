@@ -1,12 +1,15 @@
+import json
+
 from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import path, reverse
 from django.utils import timezone
 
-from .models import EmailSettings, LandingPage, NewsletterSend, Post, Subscriber, User, Package, Payment, Like, Message, Report
+from .models import EmailSettings, LandingPage, NewsletterSend, Post, Subscriber, User, Package, Payment, Like, Message, Report, parse_landing_field
 from .newsletter import build_connection, send_post_newsletter, unsubscribe_subscriber
 
 
@@ -240,8 +243,58 @@ class ReportAdmin(admin.ModelAdmin):
     search_fields = ("kind", "reason")
 
 
+class LandingPageAdminForm(forms.ModelForm):
+    """Landing list fields accept JSON or plain text in the admin.
+
+    Django's JSONField form field only accepts JSON ("Enter a valid
+    JSON."), so these four fields are plain textareas here; each value
+    is converted by parse_landing_field (JSON still works unchanged,
+    plain text follows the formats in the field help text). Existing
+    list values are shown as readable JSON when editing.
+    """
+
+    keywords = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 4}))
+    intro = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 8}))
+    features = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 10}))
+    faqs = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 10}))
+
+    class Meta:
+        model = LandingPage
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("keywords", "intro", "features", "faqs"):
+            self.fields[name].help_text = LandingPage._meta.get_field(name).help_text
+        if not self.is_bound:
+            for name in ("keywords", "intro", "features", "faqs"):
+                val = getattr(self.instance, name, None)
+                self.fields[name].initial = (
+                    json.dumps(val, ensure_ascii=False, indent=2) if val else ""
+                )
+
+    def _clean_landing(self, name):
+        try:
+            return parse_landing_field(self.cleaned_data.get(name), name)
+        except ValidationError as exc:
+            raise forms.ValidationError(exc.messages[0] if exc.messages else "Invalid value.")
+
+    def clean_keywords(self):
+        return self._clean_landing("keywords")
+
+    def clean_intro(self):
+        return self._clean_landing("intro")
+
+    def clean_features(self):
+        return self._clean_landing("features")
+
+    def clean_faqs(self):
+        return self._clean_landing("faqs")
+
+
 @admin.register(LandingPage)
 class LandingPageAdmin(admin.ModelAdmin):
+    form = LandingPageAdminForm
     list_display = ("name", "slug", "status", "noindex", "sort", "updated_at")
     list_filter = ("status", "noindex")
     search_fields = ("name", "slug", "h1", "meta_title", "meta_description")
